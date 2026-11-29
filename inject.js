@@ -319,10 +319,18 @@
             (/stopAll\.call|stopImmediatePropagation/i.test(fnStr) && /MouseEvent/i.test(fnStr) && /is-ad-visible/i.test(fnStr)) ||
             /popMagic|isNativeAdTarget|venorShouldShow|puURLstrpcht|handlePopunder|puCountstrpcht|smartpop|mayzaent|mnaspm|pemsrv|exdynsrv/i.test(fnStr) ||
             /openNewTab|popundersPerIP|forceunder|Adcash|__Y\b|div_pop|puURL|popunder|clickunder|markPopupAsOpened|popupOpened/i.test(fnStr) ||
+            (/(?:top\.location|window\.location\.href)\s*=/.test(fnStr) && /(:8005|\/cc\/|is_not\s*[:=]\s*1|changedTouches|Date\.parse\s*\(\s*new Date\s*\(\s*\)\s*\)|navigator\.platform)/i.test(fnStr)) ||
             (/_0x[0-9a-f]{4,6}/i.test(fnStr) && /while\s*\(\s*!!\s*\[\s*\]\s*\)\s*\{\s*switch/i.test(fnStr))
           )) {
             console.log('[Anti Pop-Under] Blocked malicious ad event listener:', type, targetFn.name || 'anonymous');
             return; // Drop the malicious listener completely!
+          }
+          if ((type === 'touchend' || type === 'touchstart' || type === 'click') && this && this.nodeType === 1 && this.tagName === 'DIV' && (!this.children || this.children.length === 0) && !(this.textContent || '').trim()) {
+            const inlineStyle = (this.getAttribute && this.getAttribute('style')) || '';
+            if (/position\s*:\s*fixed/i.test(inlineStyle) && /opacity\s*:\s*0?\.0[0-5]\b/i.test(inlineStyle) && !/background-image|url\s*\(/i.test(inlineStyle)) {
+              console.log('[Anti Pop-Under] Blocked listener on micro clickjack tile:', type);
+              return;
+            }
           }
         }
       }
@@ -516,8 +524,8 @@
               }
             } catch (err) {}
           }
-          if (isAdSpyglassRandom || /\/get\/\d+\?id=\d+/i.test(sSrc) || /\/on\.js(?:\?|$)/i.test(sSrc) ||
-              /wpadmngr|wpshsdk|wpushsdk|nawpush|ntvpwpush|tubecup|metricswpsh|capndr|korlumo|zog\.link|realsrv|exosrv|magsrv|popads|popcash|astronautlividlyreformer|src\/jpm\.js|src\/jph\.js|tapepops|watchadsontape|advertape|advtpe|tpead\.net|advertisertape|tapeadvertisement|gettapeads|tapeadsenjoyer|tapelovesads|highrevenuecpm|facesnotebook|fc2ppv\.buzz|0i0i0i0|popunder1000|adspyglass|shoukigaigo|onclkds|adcash|mavrtracktor/i.test(sSrc)) {
+          if (isAdSpyglassRandom || /\/get\/\d+\?id=\d+/i.test(sSrc) || /\/on\.js(?:\?|$)/i.test(sSrc) || /:8005\/(?:sc|d|cc)\/\d+/i.test(sSrc) ||
+              /wpadmngr|wpshsdk|wpushsdk|nawpush|ntvpwpush|tubecup|metricswpsh|capndr|korlumo|zog\.link|realsrv|exosrv|magsrv|popads|popcash|astronautlividlyreformer|src\/jpm\.js|src\/jph\.js|tapepops|watchadsontape|advertape|advtpe|tpead\.net|advertisertape|tapeadvertisement|gettapeads|tapeadsenjoyer|tapelovesads|highrevenuecpm|facesnotebook|fc2ppv\.buzz|0i0i0i0|popunder1000|adspyglass|shoukigaigo|onclkds|adcash|mavrtracktor|qiq15od\.com|82gd88v\.com|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com/i.test(sSrc)) {
             return true;
           }
         }
@@ -602,6 +610,74 @@
         return origAppend.apply(this, safeNodes);
       };
     }
+
+    // Drop micro clickjack tile HTML strings injected via insertAdjacentHTML / document.write
+    // Strictly matches empty <div style="...position:fixed...opacity:0.01..."></div> with NO images, links, or backgrounds
+    function isMicroClickjackTileHtml(str) {
+      if (typeof str !== 'string') return false;
+      const trimmed = str.trim();
+      if (!/^<div\b[^>]*>\s*<\/div>$/i.test(trimmed)) return false;
+      if (/background-image|url\s*\(|<img|<a\b|<picture|<video|<iframe/i.test(trimmed)) return false;
+      const hasFixed = /position\s*:\s*fixed/i.test(trimmed);
+      const hasInvisibleOpacity = /opacity\s*:\s*0?\.0[0-5]\b/i.test(trimmed);
+      return hasFixed && hasInvisibleOpacity;
+    }
+
+    const origInsertAdjacentHTML = Element.prototype.insertAdjacentHTML;
+    if (origInsertAdjacentHTML) {
+      Element.prototype.insertAdjacentHTML = function(position, text) {
+        if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && isMicroClickjackTileHtml(text)) {
+          console.log('[Anti Pop-Under] Blocked insertAdjacentHTML micro clickjack tile');
+          return;
+        }
+        return origInsertAdjacentHTML.apply(this, arguments);
+      };
+    }
+
+    const origDocProtoWrite = (typeof Document !== 'undefined' && Document.prototype) ? Document.prototype.write : null;
+    if (origDocProtoWrite) {
+      Document.prototype.write = function(...args) {
+        if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && args.length === 1 && isMicroClickjackTileHtml(args[0])) {
+          console.log('[Anti Pop-Under] Blocked document.write micro clickjack tile');
+          return;
+        }
+        return origDocProtoWrite.apply(this, args);
+      };
+    } else if (typeof document !== 'undefined' && typeof document.write === 'function') {
+      const origDocWrite = document.write;
+      document.write = function(...args) {
+        if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && args.length === 1 && isMicroClickjackTileHtml(args[0])) {
+          console.log('[Anti Pop-Under] Blocked document.write micro clickjack tile');
+          return;
+        }
+        return origDocWrite.apply(this, args);
+      };
+    }
+
+    // Neutralize ad-loader WebSockets (e.g. :20095/5262 -> new Function payload)
+    if (typeof window.WebSocket === 'function') {
+      const OrigWebSocket = window.WebSocket;
+      window.WebSocket = function(url, protocols) {
+        if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && typeof url === 'string' &&
+            /:20095\/|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com/i.test(url)) {
+          console.log('[Anti Pop-Under] Blocked ad WebSocket:', url);
+          return {
+            url,
+            readyState: 3,
+            close() {},
+            send() {},
+            addEventListener() {},
+            removeEventListener() {}
+          };
+        }
+        return protocols !== undefined ? new OrigWebSocket(url, protocols) : new OrigWebSocket(url);
+      };
+      window.WebSocket.prototype = OrigWebSocket.prototype;
+      window.WebSocket.CONNECTING = OrigWebSocket.CONNECTING;
+      window.WebSocket.OPEN = OrigWebSocket.OPEN;
+      window.WebSocket.CLOSING = OrigWebSocket.CLOSING;
+      window.WebSocket.CLOSED = OrigWebSocket.CLOSED;
+    }
   } catch (e) {}
 
   // Zero-Latency CSS Overlay Killer
@@ -652,7 +728,11 @@
       #pop, #pop1, #pop2, .div_pop, .movv-ad, [class*="bn-container"],
       div[style*="z-index: 300000"], div[style*="z-index:300000"],
       div[style*="z-index: 2147483647"][style*="opacity: 0.01"], div[style*="z-index:2147483647"][style*="opacity:0.01"],
-      div[style*="z-index: 2147483647"][style*="opacity: 0;"], div[style*="z-index:2147483647"][style*="opacity:0;"] {
+      div[style*="z-index: 2147483647"][style*="opacity: 0;"], div[style*="z-index:2147483647"][style*="opacity:0;"],
+      div[style*="position:fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
+      div[style*="position: fixed"][style*="opacity: 0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
+      div[style*="position:fixed"][style*="opacity: 0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
+      div[style*="position: fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]) {
         display: none !important;
         visibility: hidden !important;
         pointer-events: none !important;
@@ -1212,8 +1292,10 @@
           'pemsrv.com', 'opoxv.com', 'exacdn.com', 'attirecideryeah', 'cacklegrievingtank', 'gigglemagnetismunaired', 'popunder1000',
           'tapepops', 'watchadsontape', 'advertape', 'advtpe', 'tpead.net', 'advertisertape',
           'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
-          'facesnotebook', 'fc2ppv.buzz', '0i0i0i0.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor'
+          'facesnotebook', 'fc2ppv.buzz', '0i0i0i0.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
+          'qiq15od.com', '82gd88v.com', '0v3xzl6.com', '1ut8hmb.com', 'u5ztyuu.com'
         ];
+        if (/:8005\/(?:sc|d|cc)\/\d+/i.test(lower)) return true;
         return keywords.some(kw => lower.includes(kw));
       } catch (e) {
         return false;
@@ -1830,6 +1912,8 @@
   // BEFORE any third-party or ad-script capture listener fires!
   ['click', 'pointerdown', 'touchend', 'keydown'].forEach(eventName => {
     window.addEventListener(eventName, (e) => {
+      if (eventName === 'pointerdown' && e.pointerType === 'touch') return;
+      if (eventName === 'touchend' && isScrollingTouch) return;
       lastInteractionTime = Date.now();
       lastInteractionEvent = e;
     }, { passive: true, capture: true });
@@ -2173,6 +2257,39 @@
         if (inPlayer) return;
       }
     }, false); // ALWAYS use bubbling phase (capture: false) so player receives events natively first
+
+    // --- CAPTURE-PHASE MICRO-TILE CLICKJACK INTERCEPTOR (MOBILE) ---
+    // Runs before page/document touchend listeners so empty fixed opacity<=0.05 tiles never trigger redirects.
+    // Strictly ignores images, thumbnails, links, forms, buttons, and player controls.
+    window.addEventListener('touchend', (e) => {
+      if (isScrollingTouch || !e.isTrusted || !isEnabled() || isCurrentPageWhitelisted()) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
+      const target = e.target;
+      if (!target || target.nodeType !== 1 || target.tagName !== 'DIV') return;
+      if (target.children.length > 0 || (target.textContent || '').trim().length > 0) return;
+      if (isInsideVideoPlayer(target) || isMovieBannerOrPoster(target)) return;
+      if (target.closest && target.closest('a, picture, figure, form, button, nav, header, footer, video, .plyr, .jwplayer, .video-js')) return;
+      try {
+        const st = window.getComputedStyle(target);
+        const op = parseFloat(st.opacity);
+        const hasBgImg = st.backgroundImage && st.backgroundImage !== 'none';
+        if (st.position === 'fixed' && !isNaN(op) && op <= 0.05 && !hasBgImg) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          target.style.pointerEvents = 'none';
+          target.remove();
+          console.log('[Anti Pop-Under] Capture-blocked mobile micro clickjack tile');
+          const touch = e.changedTouches && e.changedTouches[0];
+          if (touch && typeof document.elementFromPoint === 'function') {
+            const under = document.elementFromPoint(touch.clientX, touch.clientY);
+            if (under && under !== target && under !== document.body && under !== document.documentElement) {
+              under.click();
+            }
+          }
+        }
+      } catch (err) {}
+    }, true);
 
     // --- MOBILE TOUCH OVERLAY & POPUNDER INTERCEPTOR (BUBBLING PHASE, ZERO VIDEO/THUMBNAIL INTERFERENCE) ---
     window.addEventListener('touchend', (e) => {
@@ -2548,6 +2665,7 @@
     'tapepops', 'watchadsontape', 'advertape', 'advtpe', 'tpead\\.net', 'advertisertape',
     'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
     'facesnotebook', 'fc2ppv\\.buzz', '0i0i0i0\\.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
+    'qiq15od\\.com', '82gd88v\\.com', '0v3xzl6\\.com', '1ut8hmb\\.com', 'u5ztyuu\\.com', ':8005\\/(?:sc|d|cc)\\/\\d+',
     '\\/[0-9a-z]{2}\\/[0-9a-f]{32}\\.js'
   ];
 

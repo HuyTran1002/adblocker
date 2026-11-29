@@ -657,6 +657,18 @@ function injectAdBlockCSS() {
     visibility: visible !important;
     opacity: 1 !important;
   }
+
+  /* Ẩn lưới ô phủ tàng hình (micro-tile clickjacking) trên mobile — tuyệt đối chỉ khớp div rỗng không có ảnh nền */
+  div[style*="position:fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
+  div[style*="position: fixed"][style*="opacity: 0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
+  div[style*="position:fixed"][style*="opacity: 0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
+  div[style*="position: fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]) {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
 `;
   if (/(?:^|\.)avple\./i.test(window.location.hostname || '')) {
     style.textContent += `
@@ -688,9 +700,12 @@ function injectYouTubeAdBlockCSS() {
   ytStyleElement = document.createElement('style');
   ytStyleElement.setAttribute('type', 'text/css');
   ytStyleElement.textContent = `
-    /* 1. Ensure YouTube scrolling is NEVER locked by anti-adblock dialogs */
-    html {
-      overflow-y: scroll !important;
+    /* 1. Ensure YouTube scrolling is NEVER locked by anti-adblock dialogs
+          Only unlock when an enforcement dialog is present and NEVER in fullscreen
+          (forcing overflow-y: scroll on html causes a white right-edge scrollbar strip in fullscreen) */
+    html:has(ytd-enforcement-message-view-model, ytd-enforcement-message-renderer):not(:fullscreen):not(:has(:fullscreen)):not(:has(ytd-watch-flexy[fullscreen])),
+    html:has(ytd-enforcement-message-view-model, ytd-enforcement-message-renderer):not(:fullscreen):not(:has(:fullscreen)):not(:has(ytd-watch-flexy[fullscreen])) body {
+      overflow-y: auto !important;
     }
 
     /* 2. Hide anti-adblock enforcement dialogs, backdrops & interruption toasts (NEVER hide ytd-popup-container or ytd-miniplayer!)
@@ -713,6 +728,8 @@ function injectYouTubeAdBlockCSS() {
     snackbar-view-model:has(a[href*="support.google.com"]),
     snackbar-view-model:has(a[href*="answer"]),
     snackbar-view-model:has(#feedback),
+    snackbar-view-model:has(.snackbarViewModelEngagementBarWrapper),
+    .ytSnackbarContainerOpened:has(.snackbarViewModelEngagementBarWrapper),
     .snackbarViewModelEngagementBarWrapper,
     .toast-button.style-scope.yt-notification-action-renderer,
     #toast:has(> #text-container > yt-formatted-string#text.yt-notification-action-renderer),
@@ -734,13 +751,10 @@ function injectYouTubeAdBlockCSS() {
     tp-yt-paper-dialog:not(.ytd-miniplayer):not(:has(#player-container)):has(ytd-single-option-survey-renderer),
     tp-yt-paper-dialog:has(ytd-enforcement-message-view-model) ~ tp-yt-iron-overlay-backdrop,
     tp-yt-paper-dialog:has(ytd-enforcement-message-renderer) ~ tp-yt-iron-overlay-backdrop,
-    tp-yt-iron-overlay-backdrop:has(~ ytd-popup-container tp-yt-paper-dialog:has(ytd-enforcement-message-view-model)),
+    tp-yt-iron-overlay-backdrop:has(~ ytd-popup-container tp-yt-paper-dialog ytd-enforcement-message-view-model),
+    tp-yt-iron-overlay-backdrop:has(~ ytd-popup-container tp-yt-paper-dialog ytd-enforcement-message-renderer),
     ytd-mealbar-promo-renderer,
-    yt-mealbar-promo-renderer,
-    tp-yt-paper-toast:has(a[href*="answer"]),
-    tp-yt-paper-toast:has(a[href*="support.google.com"]),
-    ytd-notification-action-renderer:has(a[href*="answer"]),
-    ytd-notification-action-renderer:has(a[href*="support.google.com"]) {
+    yt-mealbar-promo-renderer {
       display: none !important;
       visibility: hidden !important;
       opacity: 0 !important;

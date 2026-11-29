@@ -2587,5 +2587,74 @@
         "other"
       ]
     }
+  },
+  {
+    "id": 343,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "requestDomains": [
+        "qiq15od.com",
+        "82gd88v.com",
+        "0v3xzl6.com",
+        "1ut8hmb.com",
+        "u5ztyuu.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "script",
+        "xmlhttprequest",
+        "websocket"
+      ]
+    }
+  },
+  {
+    "id": 344,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": ":8005/cc/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "script"
+      ]
+    }
+  },
+  {
+    "id": 345,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": ":8005/sc/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest"
+      ]
+    }
+  },
+  {
+    "id": 346,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": ":8005/d/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest"
+      ]
+    }
   }
 ]

@@ -85,6 +85,28 @@ check(
   !injectJs.includes("const ytPlayer = document.getElementById('movie_player') || document.querySelector('.html5-video-player');")
 );
 
+// 6. Fullscreen Scrollbar Strip Prevention
+const ytCssMatch = contentJs.match(/function injectYouTubeAdBlockCSS\(\)\s*\{[\s\S]*?ytStyleElement\.textContent\s*=\s*`([\s\S]*?)`;/);
+const ytCss = ytCssMatch ? ytCssMatch[1] : '';
+check(
+  '6.1 injectYouTubeAdBlockCSS() does NOT force unconditional overflow-y: scroll !important',
+  Boolean(ytCss) && !ytCss.includes('overflow-y: scroll !important;')
+);
+
+check(
+  '6.2 injectYouTubeAdBlockCSS() scopes scroll unlock to enforcement dialogs, excludes fullscreen, and uses overflow-y: auto !important',
+  Boolean(ytCss) &&
+  ytCss.includes('ytd-enforcement-message-view-model') &&
+  ytCss.includes(':not(:fullscreen)') &&
+  ytCss.includes('ytd-watch-flexy[fullscreen]') &&
+  ytCss.includes('overflow-y: auto !important;')
+);
+
+check(
+  '6.3 injectYouTubeAdBlockCSS() contains no invalid nested :has() selectors that would drop the snackbar-hiding rule block',
+  Boolean(ytCss) && !/:has\([^)]*:has\(/.test(ytCss)
+);
+
 console.log('===============================================================');
 console.log(`🎉 RESULT: ${pass} PASSED, ${fail} FAILED`);
 console.log('===============================================================');

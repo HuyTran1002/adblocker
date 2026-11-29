@@ -1356,6 +1356,80 @@ async function run() {
     assert.notStrictEqual(badImg.src, 'httpnull', 'Invalid httpnull URL must never be hydrated into img.src');
   });
 
+  await test('6.8 91md.me mobile micro-tile clickjacking, :8005/:20095 loaders, and strict zero-thumbnail-interference', () => {
+    const sb = createMobileSandbox({ url: 'https://91md.me/', isIframe: false });
+    sb.win.navigator.platform = 'Linux armv8l';
+    sb.doc.write = function () { sb.doc._wroteCount = (sb.doc._wroteCount || 0) + 1; };
+    sb.doc._wroteCount = 0;
+
+    let wsOpened = 0;
+    sb.win.WebSocket = function (url) {
+      wsOpened++;
+      this.url = url;
+      this.readyState = 1;
+      this.close = () => {};
+      this.send = () => {};
+      this.addEventListener = () => {};
+      this.removeEventListener = () => {};
+    };
+
+    let adjCalls = 0;
+    sb.win.Element.prototype.insertAdjacentHTML = function (pos, html) {
+      adjCalls++;
+    };
+
+    sb.runInject();
+    sb.runContent();
+
+    // 1. Micro-tile HTML via document.write & insertAdjacentHTML must be blocked
+    const tileHtml = '<div class="hrpjsjvz_b" style="position:fixed; bottom:0vw; left:0vw; z-index:10;display:block;width:9.6vw;height:7.96875vw;background: #000;opacity:0.01;"></div>';
+    sb.doc.write(tileHtml);
+    assert.strictEqual(sb.doc._wroteCount, 0, 'document.write must drop empty fixed opacity:0.01 micro-tile');
+
+    sb.win.Element.prototype.insertAdjacentHTML.call(sb.doc.body, 'beforeend', tileHtml);
+    assert.strictEqual(adjCalls, 0, 'insertAdjacentHTML must drop empty fixed opacity:0.01 micro-tile');
+
+    // 2. Real thumbnails (<img>, <picture>, and <div style="background-image:url(...)">) must NEVER be dropped
+    const thumbImgHtml = '<img class="lazy" src="https://23.225.11.173:8443/images/2026/11/28/poster.jpg">';
+    const thumbBgHtml = '<div style="position:fixed; opacity:0.01; background-image:url(https://img.example.com/thumb.jpg)"></div>';
+    sb.doc.write(thumbImgHtml);
+    assert.strictEqual(sb.doc._wroteCount, 1, 'document.write must NEVER drop thumbnail <img>');
+    sb.doc.write(thumbBgHtml);
+    assert.strictEqual(sb.doc._wroteCount, 2, 'document.write must NEVER drop div with background-image');
+
+    // 3. Mobile touchend redirect listener (top.location / window.location.href + :8005 / changedTouches) must be blocked
+    let docRedirectAttached = false;
+    sb.doc.addEventListener('touchend', function () {
+      var eve = window.event;
+      var cx = eve.changedTouches[0].screenX;
+      var hrpjsjvz_m = 'https://1235262gc.qiq15od.com:8005/cc/5262?a=1&is_not=1&target=1';
+      if (top.location != self.location) { top.location = hrpjsjvz_m; } else { window.location.href = hrpjsjvz_m; }
+      docRedirectAttached = true;
+    });
+    sb.doc.dispatchEvent({ type: 'touchend', isTrusted: true, changedTouches: [{ clientX: 50, clientY: 600, screenX: 50 }] });
+    assert.strictEqual(docRedirectAttached, false, 'Mobile touchend redirect listener must be blocked at addEventListener');
+
+    // 4. :8005/sc/ & :8005/d/ script URLs and :20095 WebSocket must be neutralized
+    const sc = sb.doc.createElement('script');
+    sc.src = 'https://295262g.82gd88v.com:8005/sc/5262?n=hrpjsjvz';
+    assert(sc.src.startsWith('data:text/javascript'), ':8005/sc/ script URL must be neutralized');
+    const sc2 = sb.doc.createElement('script');
+    sc2.src = 'https://295262gc.qiq15od.com:8005/d/5262?c=1&n=hrpjsjvz';
+    assert(sc2.src.startsWith('data:text/javascript'), ':8005/d/ script URL must be neutralized');
+
+    const ws = new sb.win.WebSocket('wss://45f21c3b4fbf31d29gw.0v3xzl6.com:20095/5262');
+    assert.strictEqual(wsOpened, 0, 'Ad-loader WebSocket :20095 must be neutralized before opening');
+    assert.strictEqual(ws.readyState, 3, 'Neutralized WebSocket must report CLOSED (readyState 3)');
+
+    // 5. DNR rules 343-346 must exist and NEVER block image resources
+    const rules = JSON.parse(fs.readFileSync(path.join(__dirname, 'rules.json'), 'utf8'));
+    for (const rid of [343, 344, 345, 346]) {
+      const r = rules.find(x => x.id === rid);
+      assert(r, `DNR rule ${rid} must exist in rules.json`);
+      assert(!r.condition.resourceTypes.includes('image'), `DNR rule ${rid} must NEVER block image/thumbnail resources`);
+    }
+  });
+
   console.log('\n======================================================================');
   console.log(`🎉 SUPJAV MOBILE QA RESULT: ${passed} PASSED, ${failed} FAILED`);
   console.log('======================================================================');
