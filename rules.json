@@ -2656,5 +2656,42 @@
         "xmlhttprequest"
       ]
     }
+  },
+  {
+    "id": 347,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "requestDomains": [
+        "javhdhello.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "script",
+        "image",
+        "xmlhttprequest",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 348,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "/h5/files/overlay/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "image",
+        "sub_frame",
+        "script",
+        "other"
+      ]
+    }
   }
 ]

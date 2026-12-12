@@ -307,7 +307,7 @@
   try {
     const origAddEventListener = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function(type, listener, options) {
-      if ((type === 'click' || type === 'mousedown' || type === 'mouseup' || type === 'pointerdown' || type === 'pointerup' || type === 'touchstart' || type === 'touchend' || type === 'blur') && listener) {
+      if ((type === 'click' || type === 'mousedown' || type === 'mouseup' || type === 'pointerdown' || type === 'pointerup' || type === 'touchstart' || type === 'touchend' || type === 'blur') && listener && isEnabled() && !isCurrentPageWhitelisted()) {
         const targetFn = typeof listener === 'function' ? listener : (listener && typeof listener.handleEvent === 'function' ? listener.handleEvent : null);
         if (targetFn) {
           let fnStr = '';
@@ -658,16 +658,18 @@
     if (typeof window.WebSocket === 'function') {
       const OrigWebSocket = window.WebSocket;
       window.WebSocket = function(url, protocols) {
-        if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && typeof url === 'string' &&
-            /:20095\/|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com/i.test(url)) {
-          console.log('[Anti Pop-Under] Blocked ad WebSocket:', url);
+        const urlStr = (typeof URL !== 'undefined' && url instanceof URL) ? url.href : String(url || '');
+        if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && urlStr &&
+            /:20095\/|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com/i.test(urlStr)) {
+          console.log('[Anti Pop-Under] Blocked ad WebSocket:', urlStr);
           return {
-            url,
+            url: urlStr,
             readyState: 3,
             close() {},
             send() {},
             addEventListener() {},
-            removeEventListener() {}
+            removeEventListener() {},
+            dispatchEvent() { return false; }
           };
         }
         return protocols !== undefined ? new OrigWebSocket(url, protocols) : new OrigWebSocket(url);
@@ -732,7 +734,13 @@
       div[style*="position:fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
       div[style*="position: fixed"][style*="opacity: 0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
       div[style*="position:fixed"][style*="opacity: 0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
-      div[style*="position: fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]) {
+      div[style*="position: fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
+      img[src*="javhdhello.com"],
+      img[src*="/h5/files/overlay/"],
+      iframe[src*="javhdhello.com"],
+      iframe[src*="/h5/files/overlay/"],
+      a:has(> img[src*="javhdhello.com"]),
+      a:has(> img[src*="/h5/files/overlay/"]) {
         display: none !important;
         visibility: hidden !important;
         pointer-events: none !important;
@@ -1293,7 +1301,7 @@
           'tapepops', 'watchadsontape', 'advertape', 'advtpe', 'tpead.net', 'advertisertape',
           'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
           'facesnotebook', 'fc2ppv.buzz', '0i0i0i0.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
-          'qiq15od.com', '82gd88v.com', '0v3xzl6.com', '1ut8hmb.com', 'u5ztyuu.com'
+          'qiq15od.com', '82gd88v.com', '0v3xzl6.com', '1ut8hmb.com', 'u5ztyuu.com', 'javhdhello.com', '/h5/files/overlay/'
         ];
         if (/:8005\/(?:sc|d|cc)\/\d+/i.test(lower)) return true;
         return keywords.some(kw => lower.includes(kw));
@@ -1890,9 +1898,10 @@
         isScrollingTouch = true;
       }
     }
-  }, { passive: true, capture: false });
+  }, { passive: true, capture: true });
 
   window.addEventListener('touchend', (e) => {
+    if (!e.isTrusted) return;
     if (!isScrollingTouch) {
       lastInteractionTime = Date.now();
       lastInteractionEvent = e;
@@ -1901,6 +1910,7 @@
 
   ['pointerdown', 'keydown'].forEach(eventName => {
     window.addEventListener(eventName, (e) => {
+      if (!e.isTrusted) return;
       if (e.pointerType === 'touch') return; // Handled accurately by touchend
       lastInteractionTime = Date.now();
       lastInteractionEvent = e;
@@ -1912,6 +1922,7 @@
   // BEFORE any third-party or ad-script capture listener fires!
   ['click', 'pointerdown', 'touchend', 'keydown'].forEach(eventName => {
     window.addEventListener(eventName, (e) => {
+      if (!e.isTrusted) return;
       if (eventName === 'pointerdown' && e.pointerType === 'touch') return;
       if (eventName === 'touchend' && isScrollingTouch) return;
       lastInteractionTime = Date.now();
@@ -2104,12 +2115,17 @@
       return 'CONTINUE';
     }
 
+    function safeClickTarget(el) {
+      if (!el) return;
+      const clickable = (typeof el.closest === 'function' ? el.closest('a, button, [role="button"], [onclick]') : null) || el;
+      if (clickable && typeof clickable.click === 'function') clickable.click();
+    }
+
     // Handle user clicks in bubbling phase (capture: false)
     window.addEventListener('click', (e) => {
+      if (!e.isTrusted) return; // Standard 2: Validate isTrusted
       lastInteractionTime = Date.now();
       lastInteractionEvent = e;
-
-      if (!e.isTrusted) return; // Standard 2: Validate isTrusted
       if (!isEnabled() || isCurrentPageWhitelisted()) return;
       if (document.fullscreenElement || document.webkitFullscreenElement) {
         // In fullscreen: allow all player controls and play/pause immediately,
@@ -2176,7 +2192,7 @@
         try {
           const underlying = document.elementFromPoint(e.clientX, e.clientY);
           if (underlying && underlying !== target && !isClickjackOverlay(underlying)) {
-            underlying.click();
+            safeClickTarget(underlying);
           }
         } catch (err) {}
         return;
@@ -2284,7 +2300,7 @@
           if (touch && typeof document.elementFromPoint === 'function') {
             const under = document.elementFromPoint(touch.clientX, touch.clientY);
             if (under && under !== target && under !== document.body && under !== document.documentElement) {
-              under.click();
+              safeClickTarget(under);
             }
           }
         }
@@ -2344,7 +2360,7 @@
           if (touch) {
             const underlying = document.elementFromPoint(touch.clientX, touch.clientY);
             if (underlying && underlying !== target && !isClickjackOverlay(underlying)) {
-              underlying.click();
+              safeClickTarget(underlying);
             }
           }
         } catch (err) {}
@@ -2666,6 +2682,7 @@
     'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
     'facesnotebook', 'fc2ppv\\.buzz', '0i0i0i0\\.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
     'qiq15od\\.com', '82gd88v\\.com', '0v3xzl6\\.com', '1ut8hmb\\.com', 'u5ztyuu\\.com', ':8005\\/(?:sc|d|cc)\\/\\d+',
+    'javhdhello\\.com', '\\/h5\\/files\\/overlay\\/',
     '\\/[0-9a-z]{2}\\/[0-9a-f]{32}\\.js'
   ];
 

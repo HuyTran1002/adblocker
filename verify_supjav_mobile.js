@@ -1420,6 +1420,9 @@ async function run() {
     const ws = new sb.win.WebSocket('wss://45f21c3b4fbf31d29gw.0v3xzl6.com:20095/5262');
     assert.strictEqual(wsOpened, 0, 'Ad-loader WebSocket :20095 must be neutralized before opening');
     assert.strictEqual(ws.readyState, 3, 'Neutralized WebSocket must report CLOSED (readyState 3)');
+    const wsUrlObj = new sb.win.WebSocket(new URL('wss://45f21c3b4fbf31d29gw.0v3xzl6.com:20095/5262'));
+    assert.strictEqual(wsOpened, 0, 'Ad-loader WebSocket(new URL(...)) must also be neutralized');
+    assert.strictEqual(wsUrlObj.readyState, 3, 'Neutralized URL-object WebSocket must report CLOSED (readyState 3)');
 
     // 5. DNR rules 343-346 must exist and NEVER block image resources
     const rules = JSON.parse(fs.readFileSync(path.join(__dirname, 'rules.json'), 'utf8'));
@@ -1428,6 +1431,41 @@ async function run() {
       assert(r, `DNR rule ${rid} must exist in rules.json`);
       assert(!r.condition.resourceTypes.includes('image'), `DNR rule ${rid} must NEVER block image/thumbnail resources`);
     }
+  });
+
+  await test('6.9 javhdhello.com /h5/files/overlay/ filter & Target Picker getRobustSelector safety (never hides logo/search/header)', () => {
+    const rules = JSON.parse(fs.readFileSync(path.join(__dirname, 'rules.json'), 'utf8'));
+    const rule347 = rules.find(r => r.id === 347);
+    const rule348 = rules.find(r => r.id === 348);
+    assert(rule347 && rule347.condition.requestDomains.includes('javhdhello.com'), 'Rule 347 must block javhdhello.com');
+    assert(rule348 && rule348.condition.urlFilter === '/h5/files/overlay/' && rule348.condition.domainType === 'thirdParty', 'Rule 348 must block thirdParty /h5/files/overlay/');
+
+    const sb = createMobileSandbox({ url: 'https://missav.ws/dm230/vi', isIframe: false });
+    sb.runInject();
+    sb.runContent();
+
+    const adScript = sb.doc.createElement('script');
+    adScript.src = 'https://static.javhdhello.com/h5/files/overlay/1601.js';
+    assert(adScript.src.startsWith('data:text/javascript'), 'javhdhello.com /h5/files/overlay/ script must be neutralized');
+
+    const contentCode = fs.readFileSync(path.join(__dirname, 'content.js'), 'utf8');
+    const injectCode = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
+    assert(!contentCode.includes('img.overlay {') && !injectCode.includes('img.overlay {'), 'Must never blindly hide generic img.overlay');
+    assert(contentCode.includes('img[src*="/h5/files/overlay/"]'), 'content.js CSS must target /h5/files/overlay/');
+    assert(injectCode.includes('img[src*="javhdhello.com"]'), 'inject.js CSS must target javhdhello.com');
+
+    // Verify getRobustSelector never emits descendant :has(img[ / :has(a[ / :has(ins) and enforces isSafeManualSelector
+    const getRobustMatch = contentCode.match(/function isSafeManualSelector[\s\S]*?function isLegitimateMainMediaPlayer/);
+    assert(getRobustMatch, 'isSafeManualSelector & getRobustSelector must exist in content.js');
+    const pickerSrc = getRobustMatch[0];
+    assert(!pickerSrc.includes(':has(img['), 'getRobustSelector must NOT emit descendant :has(img[');
+    assert(!pickerSrc.includes(':has(a['), 'getRobustSelector must NOT emit descendant :has(a[');
+    assert(!pickerSrc.includes(':has(ins)'), 'getRobustSelector must NOT emit descendant :has(ins)');
+    assert(pickerSrc.includes('isSafeManualSelector('), 'getRobustSelector must validate candidates with isSafeManualSelector');
+    assert(pickerSrc.includes("input[type=\"search\"]"), 'isSafeManualSelector must protect search inputs');
+    assert(pickerSrc.includes('m.closest'), 'isSafeManualSelector must protect elements inside header/nav/logo landmarks');
+    assert(pickerSrc.includes('adMatch[0]'), 'Step 6.5 must preserve separator in adMatch[0] so [class*="ad"] never matches header/shadow');
+    assert(pickerSrc.includes('return isSafeManualSelector(anchored, el) ? anchored : null;'), 'Step 8 must return null when anchored selector fails isSafeManualSelector');
   });
 
   console.log('\n======================================================================');

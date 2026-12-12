@@ -662,7 +662,13 @@ function injectAdBlockCSS() {
   div[style*="position:fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
   div[style*="position: fixed"][style*="opacity: 0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
   div[style*="position:fixed"][style*="opacity: 0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
-  div[style*="position: fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]) {
+  div[style*="position: fixed"][style*="opacity:0.01"]:empty:not([style*="background-image"]):not([style*="url("]),
+  img[src*="javhdhello.com"],
+  img[src*="/h5/files/overlay/"],
+  iframe[src*="javhdhello.com"],
+  iframe[src*="/h5/files/overlay/"],
+  a:has(> img[src*="javhdhello.com"]),
+  a:has(> img[src*="/h5/files/overlay/"]) {
     display: none !important;
     visibility: hidden !important;
     pointer-events: none !important;
@@ -1051,6 +1057,7 @@ if (currentEnabledState) {
       'tapepops', 'watchadsontape', 'advertape', 'advtpe', 'tpead\\.net', 'advertisertape',
       'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
       'facesnotebook', 'fc2ppv\\.buzz', '0i0i0i0\\.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
+      'javhdhello\\.com', '\\/h5\\/files\\/overlay\\/',
       '\\/[0-9a-z]{2}\\/[0-9a-f]{32}\\.js'
     ];
 
@@ -2579,7 +2586,7 @@ if (currentEnabledState) {
           isContentTouchScrolling = true;
         }
       }
-    }, { passive: true, capture: false });
+    }, { passive: true, capture: true });
 
     document.addEventListener('touchend', function(e) {
       if (isContentTouchScrolling) return;
@@ -2737,6 +2744,28 @@ if (currentEnabledState) {
     }
 
     // Generate concise, clean, and robust CSS selector
+    function isSafeManualSelector(sel, targetEl) {
+      if (!sel || typeof sel !== 'string') return false;
+      try {
+        const matches = document.querySelectorAll(sel);
+        if (!matches || matches.length === 0 || matches.length > 5) return false;
+        const PROTECTED_LANDMARK = 'header, nav, main, form, [role="banner"], [role="navigation"], [role="search"], .header, #header, .navbar, #navbar';
+        const PROTECTED_DESCENDANT = 'header, nav, form, input[type="search"], input[name="q"], input[name="wd"], [role="search"], video, .kt-player, #player, .video-player, .fp-player, .jwplayer, .plyr, .video-js, #show_player, img[class*="logo" i], img[src*="logo" i], img[alt*="logo" i], a[class*="logo" i]';
+        for (let i = 0; i < matches.length; i++) {
+          const m = matches[i];
+          if (m !== targetEl && m.contains(targetEl)) return false;
+          if (m.matches && m.matches(PROTECTED_LANDMARK)) return false;
+          if (m.closest && m.closest(PROTECTED_LANDMARK)) return false;
+          if (m.querySelector && m.querySelector(PROTECTED_DESCENDANT)) return false;
+          if (m.matches && m.matches('img[class*="logo" i], img[src*="logo" i], img[alt*="logo" i], a[class*="logo" i]')) return false;
+          if (isLegitimateMainMediaPlayer(m)) return false;
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     function getRobustSelector(el) {
       if (!el || el === document.body || el === document.documentElement) return null;
       
@@ -2760,12 +2789,14 @@ if (currentEnabledState) {
         // Generic detection of randomized suffix (e.g. prefix_12345_abc_1 or prefix-1234_xyz)
         const randomSuffixMatch = elId.match(/^([a-zA-Z0-9_\-]+?)[_-](?:[a-zA-Z0-9]{3,8}_\d+|[a-zA-Z0-9]{6,12})$/);
         if (randomSuffixMatch && randomSuffixMatch[1] && randomSuffixMatch[1].length >= 4) {
-          return `[id^="${CSS.escape(randomSuffixMatch[1])}"]`;
+          const cand = `[id^="${CSS.escape(randomSuffixMatch[1])}"]`;
+          if (isSafeManualSelector(cand, el)) return cand;
         }
 
         // Clean readable static ID
         if (!/^\d/.test(elId) && elId.length < 35 && !/[0-9a-f]{8,}/i.test(elId)) {
-          return '#' + CSS.escape(elId);
+          const cand = '#' + CSS.escape(elId);
+          if (isSafeManualSelector(cand, el)) return cand;
         }
       }
 
@@ -2779,21 +2810,22 @@ if (currentEnabledState) {
       for (const attr of dataAdAttrs) {
         const val = el.getAttribute(attr);
         if (val !== null) {
-          if (val.length > 0 && val.length < 35) {
-            return `${tag}[${attr}="${CSS.escape(val)}"]`;
-          }
-          return `${tag}[${attr}]`;
+          const cand = (val.length > 0 && val.length < 35)
+            ? `${tag}[${attr}="${CSS.escape(val)}"]`
+            : `${tag}[${attr}]`;
+          if (isSafeManualSelector(cand, el)) return cand;
         }
       }
 
       // Check ad-related aria-label
       const ariaLabel = el.getAttribute('aria-label');
       if (ariaLabel && /(quảng\s*cáo|advertisement|sponsored|promoted)/i.test(ariaLabel)) {
-        return `${tag}[aria-label*="${CSS.escape(ariaLabel.slice(0, 30))}"]`;
+        const cand = `${tag}[aria-label*="${CSS.escape(ariaLabel.slice(0, 30))}"]`;
+        if (isSafeManualSelector(cand, el)) return cand;
       }
 
-      // 3. Container containing an ad iframe or iframe itself with recognized source
-      const ifr = tag === 'iframe' ? el : (el.querySelector ? el.querySelector('iframe') : null);
+      // 3. Container containing a direct-child ad iframe or iframe itself with recognized source
+      const ifr = tag === 'iframe' ? el : (el.querySelector ? el.querySelector(':scope > iframe, :scope > a > iframe') : null);
       if (ifr) {
         const ifrSrc = (ifr.getAttribute('src') || ifr.getAttribute('data-src') || '').toLowerCase();
         // SAFEGUARD: Never target iframe if it might be an embedded video player!
@@ -2802,60 +2834,67 @@ if (currentEnabledState) {
           try {
             const urlHost = new URL(ifrSrc, window.location.href).hostname;
             if (urlHost && urlHost.includes('.')) {
-              if (tag === 'iframe') {
-                return `iframe[src*="${CSS.escape(urlHost)}"]`;
-              }
-              return `${tag}:has(iframe[src*="${CSS.escape(urlHost)}"])`;
+              const cand = tag === 'iframe'
+                ? `iframe[src*="${CSS.escape(urlHost)}"]`
+                : `${tag}:has(> iframe[src*="${CSS.escape(urlHost)}"])`;
+              if (isSafeManualSelector(cand, el)) return cand;
             }
           } catch(e) {}
         }
       }
 
-      // 3.5. Container containing ad elements: <ins> (AdSense/ExoClick), explicit ad external links, or sponsor badges
+      // 3.5. Container containing direct-child ad elements: <ins>, explicit ad links, or sponsor badges
       if (el.querySelector) {
-        if (el.querySelector('ins.adsbygoogle, ins[data-zoneid], ins[data-ad-client], ins')) {
-          return `${tag}:has(ins)`;
+        if (el.querySelector(':scope > ins.adsbygoogle, :scope > ins[data-zoneid], :scope > ins[data-ad-client], :scope > ins')) {
+          const cand = `${tag}:has(> ins)`;
+          if (isSafeManualSelector(cand, el)) return cand;
         }
-        // ONLY match explicit ad network links - NEVER general links (avoids breaking legitimate movie thumbnails & movie links)
-        const adLink = el.querySelector('a[href*="doubleclick"], a[href*="adsterra"], a[href*="exoclick"], a[href*="cpm"], a[href*="popads"], a[href*="onclick"], a[href*="monetag"]');
+        // ONLY match explicit ad network direct-child links - NEVER descendant links (avoids hiding header/logo/search wrappers)
+        const adLink = el.querySelector(':scope > a[href*="doubleclick"], :scope > a[href*="adsterra"], :scope > a[href*="exoclick"], :scope > a[href*="cpm"], :scope > a[href*="popads"], :scope > a[href*="onclick"], :scope > a[href*="monetag"]');
         if (adLink && adLink.href) {
           try {
             const extHost = new URL(adLink.href, window.location.href).hostname;
             if (extHost && extHost !== window.location.hostname) {
-              return `${tag}:has(a[href*="${CSS.escape(extHost)}"])`;
+              const cand = `${tag}:has(> a[href*="${CSS.escape(extHost)}"])`;
+              if (isSafeManualSelector(cand, el)) return cand;
             }
           } catch(e) {}
         }
-        if (el.querySelector('[aria-label*="quảng cáo" i], [aria-label*="sponsored" i], [class*="badge-ad" i], [class*="sponsor" i]')) {
-          return `${tag}:has([aria-label*="sponsored" i], [aria-label*="quảng cáo" i], [class*="sponsor" i])`;
+        if (el.querySelector(':scope > [aria-label*="quảng cáo" i], :scope > [aria-label*="sponsored" i], :scope > [class*="badge-ad" i], :scope > [class*="sponsor" i]')) {
+          const cand = `${tag}:has(> [aria-label*="sponsored" i], > [aria-label*="quảng cáo" i], > [class*="badge-ad" i], > [class*="sponsor" i])`;
+          if (isSafeManualSelector(cand, el)) return cand;
         }
 
-        // 3.6. Container containing an ad image (banner with external host or specific filename)
-        const innerImg = el.querySelector('img[src]');
+        // 3.6. Container directly wrapping an ad image (child or direct-child anchor > img)
+        const innerImg = el.querySelector(':scope > img[src], :scope > a > img[src]');
         if (innerImg) {
           const imgSrc = (innerImg.getAttribute('src') || innerImg.getAttribute('data-src') || '').trim();
+          const imgPrefix = innerImg.parentElement === el ? '> img' : '> a > img';
           if (imgSrc && !imgSrc.startsWith('data:') && !imgSrc.startsWith('blob:') && imgSrc.length > 5) {
             try {
               const imgUrl = new URL(imgSrc, window.location.href);
               if (imgUrl.hostname && imgUrl.hostname !== window.location.hostname) {
-                return `${tag}:has(img[src*="${CSS.escape(imgUrl.hostname)}"])`;
+                const cand = `${tag}:has(${imgPrefix}[src*="${CSS.escape(imgUrl.hostname)}"])`;
+                if (isSafeManualSelector(cand, el)) return cand;
               }
               const cleanUrl = imgSrc.split('?')[0].split('#')[0];
               const filename = cleanUrl.split('/').filter(Boolean).pop();
               if (filename && filename.length > 4 && filename.length < 32 && !/^[0-9]+$/.test(filename)) {
-                return `${tag}:has(img[src*="${CSS.escape(filename)}"])`;
+                const cand = `${tag}:has(${imgPrefix}[src*="${CSS.escape(filename)}"])`;
+                if (isSafeManualSelector(cand, el)) return cand;
               }
             } catch(e) {}
           }
         }
 
-        // 3.7. Container containing an external link (affiliate, gambling, external ad)
-        const innerLink = el.querySelector('a[href]');
+        // 3.7. Container directly wrapping an external link (affiliate, gambling, external ad)
+        const innerLink = el.querySelector(':scope > a[href]');
         if (innerLink && innerLink.href) {
           try {
             const linkUrl = new URL(innerLink.href, window.location.href);
             if (linkUrl.hostname && linkUrl.hostname !== window.location.hostname && !linkUrl.protocol.startsWith('javascript')) {
-              return `${tag}:has(a[href*="${CSS.escape(linkUrl.hostname)}"])`;
+              const cand = `${tag}:has(> a[href*="${CSS.escape(linkUrl.hostname)}"])`;
+              if (isSafeManualSelector(cand, el)) return cand;
             }
           } catch(e) {}
         }
@@ -2868,7 +2907,8 @@ if (currentEnabledState) {
           const cleanUrl = srcAttr.split('?')[0].split('#')[0];
           const filename = cleanUrl.split('/').filter(Boolean).pop();
           if (filename && filename.length > 4 && filename.length < 32 && !/^[0-9]+$/.test(filename)) {
-            return `${tag}[src*="${CSS.escape(filename)}"]`;
+            const cand = `${tag}[src*="${CSS.escape(filename)}"]`;
+            if (isSafeManualSelector(cand, el)) return cand;
           }
         } catch (e) {}
       }
@@ -2881,7 +2921,8 @@ if (currentEnabledState) {
             const cleanHref = hrefAttr.split('?')[0].split('#')[0];
             const part = cleanHref.split('/').filter(Boolean).pop();
             if (part && part.length > 3 && part.length < 28) {
-              return `a[href*="${CSS.escape(part)}"]`;
+              const cand = `a[href*="${CSS.escape(part)}"]`;
+              if (isSafeManualSelector(cand, el)) return cand;
             }
           } catch (e) {}
         }
@@ -2891,11 +2932,9 @@ if (currentEnabledState) {
       const cleanCls = getCleanClassName(el);
       if (cleanCls) {
         const candidate = `${tag}.${CSS.escape(cleanCls)}`;
-        try {
-          if (document.querySelectorAll(candidate).length <= 3) {
-            return candidate;
-          }
-        } catch (e) {}
+        if (isSafeManualSelector(candidate, el)) {
+          return candidate;
+        }
       }
 
       // 6.5. Ad-related class patterns (e.g., ad-wrapper-12345, banner_box_abc)
@@ -2904,12 +2943,10 @@ if (currentEnabledState) {
           if (typeof cls === 'string') {
             const adMatch = cls.match(/^(ad|ads|banner|sponsor|popup|sticky-ad|floating-ad)[_-]/i);
             if (adMatch) {
-              const prefixSel = `${tag}[class*="${CSS.escape(adMatch[1])}"]`;
-              try {
-                if (document.querySelectorAll(prefixSel).length <= 5) {
-                  return prefixSel;
-                }
-              } catch(e) {}
+              const prefixSel = `${tag}[class*="${CSS.escape(adMatch[0])}"]`;
+              if (isSafeManualSelector(prefixSel, el)) {
+                return prefixSel;
+              }
             }
           }
         }
@@ -2923,11 +2960,9 @@ if (currentEnabledState) {
                              styleAttr.includes('fixed') || styleAttr.includes('z-index');
         if (isFixedOrAbs && styleAttr.includes('fixed')) {
           const cand = el.parentElement === document.body ? `body > ${tag}[style*="fixed"]` : `${tag}[style*="fixed"]`;
-          try {
-            if (document.querySelectorAll(cand).length <= 2) {
-              return cand;
-            }
-          } catch(e) {}
+          if (isSafeManualSelector(cand, el)) {
+            return cand;
+          }
         }
       } catch(e) {}
 
@@ -2948,42 +2983,41 @@ if (currentEnabledState) {
         if (parentSel) {
           const selfSel = cleanCls ? `${tag}.${CSS.escape(cleanCls)}` : tag;
           const combined = `${parentSel} > ${selfSel}`;
-          if (combined.length < 45) {
-            try {
-              if (document.querySelectorAll(combined).length <= 3) {
-                return combined;
-              }
-            } catch(e) {
-              return combined;
-            }
+          if (combined.length < 45 && isSafeManualSelector(combined, el)) {
+            return combined;
           }
         }
       }
 
-      // 8. Robust contextual hierarchy (never return a fragile naked nth-of-type)
-      let sibling = el.previousElementSibling;
-      let nth = 1;
-      while (sibling) {
-        if (sibling.tagName === el.tagName) nth++;
-        sibling = sibling.previousElementSibling;
-      }
-
-      let parentPrefix = '';
-      if (el.parentElement) {
-        const pId = getSafeId(el.parentElement);
-        if (el.parentElement === document.body) {
-          parentPrefix = 'body > ';
-        } else if (pId && !/^\d/.test(pId)) {
-          parentPrefix = '#' + CSS.escape(pId) + ' > ';
-        } else {
-          const pCls = getCleanClassName(el.parentElement);
-          if (pCls) {
-            parentPrefix = `${el.parentElement.tagName.toLowerCase()}.${CSS.escape(pCls)} > `;
-          }
+      // 8. Anchored multi-level nth-of-type path (anchored to #id or body, never a bare 1-level utility class)
+      const segments = [];
+      let cur = el;
+      let steps = 0;
+      while (cur && cur !== document.body && cur !== document.documentElement && steps < 6) {
+        const curTag = cur.tagName ? cur.tagName.toLowerCase() : '';
+        if (!curTag) break;
+        const curId = getSafeId(cur);
+        if (cur !== el && curId && !/^\d/.test(curId) && curId.length < 35 && !/[0-9a-f]{8,}/i.test(curId)) {
+          segments.unshift('#' + CSS.escape(curId));
+          break;
         }
+        let sibling = cur.previousElementSibling;
+        let nth = 1;
+        while (sibling) {
+          if (sibling.tagName === cur.tagName) nth++;
+          sibling = sibling.previousElementSibling;
+        }
+        segments.unshift(`${curTag}:nth-of-type(${nth})`);
+        if (cur.parentElement === document.body) {
+          segments.unshift('body');
+          break;
+        }
+        cur = cur.parentElement;
+        steps++;
       }
 
-      return `${parentPrefix}${tag}:nth-of-type(${nth})`;
+      const anchored = segments.join(' > ');
+      return isSafeManualSelector(anchored, el) ? anchored : null;
     }
 
     function isLegitimateMainMediaPlayer(el) {
