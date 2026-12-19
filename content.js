@@ -1060,7 +1060,7 @@ if (currentEnabledState) {
       'tapepops', 'watchadsontape', 'advertape', 'advtpe', 'tpead\\.net', 'advertisertape',
       'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
       'facesnotebook', 'fc2ppv\\.buzz', '0i0i0i0\\.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
-      'javhdhello\\.com', '\\/h5\\/files\\/overlay\\/',
+      'javhdhello\\.com', '\\/h5\\/files\\/overlay\\/', 'excavatenearbywand\\.com',
       '\\/[0-9a-z]{2}\\/[0-9a-f]{32}\\.js'
     ];
 
@@ -1754,6 +1754,9 @@ if (currentEnabledState) {
           return true;
         }
         if (/(?:^|\.)tiktok\.com$/i.test(h) && /^\/(?:t|Z[A-Za-z0-9]+)/.test(parsed.pathname)) {
+          return true;
+        }
+        if (h === 't.co' && !/(?:^|\.)(?:twitter\.com|x\.com)$/i.test(curH)) {
           return true;
         }
       } catch (e) {}

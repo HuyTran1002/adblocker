@@ -315,6 +315,8 @@
           if (fnStr && (
             /lastPopunder|openUntil|playTap|adLink|__PPU_|TAG_ZONE|TAG_SRC|snvbchm|acquirecarded|badlandlisp/i.test(fnStr) ||
             /skipPopOnRightButtonClick|clicksSinceSessionStart|clicksSinceLastPpu|iOSChromeSwapPopunder|desktopPopunderEverywhere/i.test(fnStr) ||
+            /canOpenMobilePopup|mobilePopupTarget|mobilePopupTime|mobileLinks/i.test(fnStr) ||
+            ((this === document || this === window) && (type === 'click' || type === 'touchend') && /window\.open\s*\(/.test(fnStr) && /_blank/i.test(fnStr) && /localStorage\.(?:getItem|setItem)/i.test(fnStr)) ||
             /\.gn\.forEach\s*\(\s*function/i.test(fnStr) ||
             (/stopAll\.call|stopImmediatePropagation/i.test(fnStr) && /MouseEvent/i.test(fnStr) && /is-ad-visible/i.test(fnStr)) ||
             /popMagic|isNativeAdTarget|venorShouldShow|puURLstrpcht|handlePopunder|puCountstrpcht|smartpop|mayzaent|mnaspm|pemsrv|exdynsrv/i.test(fnStr) ||
@@ -511,6 +513,7 @@
 
       // 1b. Intercept dynamically appended ad <script> tags (Clickadu JSONP /get/{zoneId}?id={zoneId}, WPAdMngr, PopAds, AdSpyglass, Streamtape/Tapepops)
       if (tag === 'script') {
+        if (node._wsClickaduScript || node._wsBlockedAdScript) return true;
         const sSrc = (node.src || (node.getAttribute && node.getAttribute('src')) || '').toLowerCase();
         if (sSrc) {
           let isAdSpyglassRandom = /\/[0-9a-z]{2}\/[0-9a-f]{32}\.js(?:\?|$)/i.test(sSrc);
@@ -525,7 +528,12 @@
             } catch (err) {}
           }
           if (isAdSpyglassRandom || /\/get\/\d+\?id=\d+/i.test(sSrc) || /\/on\.js(?:\?|$)/i.test(sSrc) || /:8005\/(?:sc|d|cc)\/\d+/i.test(sSrc) ||
-              /wpadmngr|wpshsdk|wpushsdk|nawpush|ntvpwpush|tubecup|metricswpsh|capndr|korlumo|zog\.link|realsrv|exosrv|magsrv|popads|popcash|astronautlividlyreformer|src\/jpm\.js|src\/jph\.js|tapepops|watchadsontape|advertape|advtpe|tpead\.net|advertisertape|tapeadvertisement|gettapeads|tapeadsenjoyer|tapelovesads|highrevenuecpm|facesnotebook|fc2ppv\.buzz|0i0i0i0|popunder1000|adspyglass|shoukigaigo|onclkds|adcash|mavrtracktor|qiq15od\.com|82gd88v\.com|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com/i.test(sSrc)) {
+              /wpadmngr|wpshsdk|wpushsdk|nawpush|ntvpwpush|tubecup|metricswpsh|capndr|korlumo|zog\.link|realsrv|exosrv|magsrv|popads|popcash|astronautlividlyreformer|src\/jpm\.js|src\/jph\.js|tapepops|watchadsontape|advertape|advtpe|tpead\.net|advertisertape|tapeadvertisement|gettapeads|tapeadsenjoyer|tapelovesads|highrevenuecpm|facesnotebook|fc2ppv\.buzz|0i0i0i0|popunder1000|adspyglass|shoukigaigo|onclkds|adcash|mavrtracktor|qiq15od\.com|82gd88v\.com|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com|excavatenearbywand\.com/i.test(sSrc)) {
+            return true;
+          }
+        } else {
+          const inlineTxt = node.textContent || '';
+          if (inlineTxt && (/canOpenMobilePopup|mobilePopupTarget|mobilePopupTime/i.test(inlineTxt) || /"1\.1\.\d+-st"/.test(inlineTxt))) {
             return true;
           }
         }
@@ -556,12 +564,38 @@
       }, 0);
     }
 
+    // Disarm Clickadu inline WASM fallback callbacks (e.g. onerror="qioljjap(15)" onload="qioljjap(15)")
+    function disarmClickaduScriptCallbacks(node) {
+      if (!node || (node.tagName || '').toLowerCase() !== 'script') return false;
+      const src = (node.src || (node.getAttribute && node.getAttribute('src')) || '').toLowerCase();
+      const hasClocid = node.hasAttribute && node.hasAttribute('data-clocid');
+      if (!hasClocid && !node._wsClickaduScript && !/\/on\.js(?:\?|$)/i.test(src) && !src.includes('excavatenearbywand.com')) return false;
+      ['onerror', 'onload'].forEach(attr => {
+        try {
+          const val = node.getAttribute ? (node.getAttribute(attr) || '') : '';
+          const m = val.match(/^\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/);
+          if (m && m[1] && typeof window !== 'undefined') {
+            const noop = function() {};
+            try {
+              Object.defineProperty(window, m[1], { get: () => noop, set: () => {}, configurable: true });
+            } catch (e) {
+              try { window[m[1]] = noop; } catch (err) {}
+            }
+          }
+          if (node.removeAttribute) node.removeAttribute(attr);
+          node[attr] = null;
+        } catch (e) {}
+      });
+      return true;
+    }
+
     function suppressSuspectNode(node, actionLabel) {
       console.log(`[Anti Pop-Under] Preemptively blocked ${actionLabel} clickjack/ad overlay to DOM:`, node);
       try {
         node.style.display = 'none';
         node.style.pointerEvents = 'none';
       } catch (e) {}
+      if (disarmClickaduScriptCallbacks(node)) return; // Never fire synthetic load on Clickadu scripts!
       notifyBlockedScriptComplete(node);
     }
 
@@ -1301,7 +1335,7 @@
           'tapepops', 'watchadsontape', 'advertape', 'advtpe', 'tpead.net', 'advertisertape',
           'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
           'facesnotebook', 'fc2ppv.buzz', '0i0i0i0.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
-          'qiq15od.com', '82gd88v.com', '0v3xzl6.com', '1ut8hmb.com', 'u5ztyuu.com', 'javhdhello.com', '/h5/files/overlay/'
+          'qiq15od.com', '82gd88v.com', '0v3xzl6.com', '1ut8hmb.com', 'u5ztyuu.com', 'javhdhello.com', '/h5/files/overlay/', 'excavatenearbywand.com'
         ];
         if (/:8005\/(?:sc|d|cc)\/\d+/i.test(lower)) return true;
         return keywords.some(kw => lower.includes(kw));
@@ -1317,6 +1351,8 @@
           get: srcDescriptor.get,
           set: function (val) {
             if (typeof val === 'string' && isAdUrl(val) && isEnabled() && !isCurrentPageWhitelisted()) {
+              this._wsBlockedAdScript = true;
+              if (/\/on\.js(?:\?|$)|excavatenearbywand\.com/i.test(val)) this._wsClickaduScript = true;
               srcDescriptor.set.call(this, 'data:text/javascript;base64,');
               return;
             }
@@ -1336,10 +1372,25 @@
           if (tag === 'script' && typeof name === 'string') {
             const attrLower = name.toLowerCase();
             if (attrLower === 'src' && typeof value === 'string' && isAdUrl(value) && isEnabled() && !isCurrentPageWhitelisted()) {
+              this._wsBlockedAdScript = true;
+              if (/\/on\.js(?:\?|$)|excavatenearbywand\.com/i.test(value)) this._wsClickaduScript = true;
               originalSetAttribute.call(this, name, 'data:text/javascript;base64,');
               return;
             }
             if (/^data-(?:clocid|clbaid|clipid|clpuid|cltgid|admpid)$/i.test(attrLower) && isEnabled() && !isCurrentPageWhitelisted()) {
+              this._wsClickaduScript = true;
+              return;
+            }
+            if ((attrLower === 'onerror' || attrLower === 'onload') && this._wsClickaduScript && isEnabled() && !isCurrentPageWhitelisted()) {
+              const m = String(value || '').match(/^\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/);
+              if (m && m[1] && typeof window !== 'undefined') {
+                const noop = function() {};
+                try {
+                  Object.defineProperty(window, m[1], { get: () => noop, set: () => {}, configurable: true });
+                } catch (e) {
+                  try { window[m[1]] = noop; } catch (err) {}
+                }
+              }
               return;
             }
           }
@@ -2682,7 +2733,7 @@
     'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
     'facesnotebook', 'fc2ppv\\.buzz', '0i0i0i0\\.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
     'qiq15od\\.com', '82gd88v\\.com', '0v3xzl6\\.com', '1ut8hmb\\.com', 'u5ztyuu\\.com', ':8005\\/(?:sc|d|cc)\\/\\d+',
-    'javhdhello\\.com', '\\/h5\\/files\\/overlay\\/',
+    'javhdhello\\.com', '\\/h5\\/files\\/overlay\\/', 'excavatenearbywand\\.com',
     '\\/[0-9a-z]{2}\\/[0-9a-f]{32}\\.js'
   ];
 
@@ -2770,6 +2821,9 @@
           return true;
         }
         if (/(?:^|\.)tiktok\.com$/i.test(h) && /^\/(?:t|Z[A-Za-z0-9]+)/.test(parsed.pathname)) {
+          return true;
+        }
+        if (h === 't.co' && !/(?:^|\.)(?:twitter\.com|x\.com)$/i.test(curH)) {
           return true;
         }
       } catch (e) {}

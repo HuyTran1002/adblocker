@@ -2693,5 +2693,24 @@
         "other"
       ]
     }
+  },
+  {
+    "id": 349,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "requestDomains": [
+        "excavatenearbywand.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
+    }
   }
 ]

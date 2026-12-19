@@ -1697,6 +1697,77 @@ async function run() {
     assert.strictEqual(fixedHeader.hasAttribute('data-ad-blocked'), false, 'Fixed site <header class="navbar"> must NEVER be hidden');
   });
 
+  await test('6.12 qmhsex.men mobile t.co capture-phase popup & Clickadu 1.1.121-st WASM callback disarming', () => {
+    const sb = createMobileSandbox({ url: 'https://qmhsex.men/', isIframe: false });
+    let openedUrls = [];
+    let qiolCalls = 0;
+    let loadFired = 0;
+    sb.win.open = (u) => { openedUrls.push(u); return { closed: false }; };
+    sb.win.qioljjap = () => { qiolCalls++; };
+
+    sb.runInject();
+
+    // 1. Clickadu <script data-clocid="2149441" src="//excavatenearbywand.com/on.js" onerror="qioljjap(15)" onload="qioljjap(15)">
+    const clickaduScript = sb.doc.createElement('script');
+    clickaduScript.setAttribute('data-clocid', '2149441');
+    clickaduScript.src = '//excavatenearbywand.com/on.js';
+    clickaduScript.setAttribute('onerror', 'qioljjap(15)');
+    clickaduScript.setAttribute('onload', 'qioljjap(15)');
+    clickaduScript.addEventListener('load', () => { loadFired++; });
+    sb.doc.head.appendChild(clickaduScript);
+    sb.runPendingTimers();
+
+    assert.strictEqual(clickaduScript.getAttribute('onerror'), null, 'Clickadu onerror attribute must be stripped');
+    assert.strictEqual(clickaduScript.getAttribute('onload'), null, 'Clickadu onload attribute must be stripped');
+    assert.strictEqual(loadFired, 0, 'Must NOT fire synthetic load event on Clickadu script');
+    sb.win.qioljjap(15);
+    assert.strictEqual(qiolCalls, 0, 'Neutralized qioljjap WASM callback must be a no-op');
+    assert(!(sb.doc.head.childNodes || sb.doc.head.children || []).includes(clickaduScript), 'Clickadu script must be dropped from DOM');
+
+    // 2. Inline <script> containing canOpenMobilePopup or Clickadu WASM 1.1.121-st must be dropped
+    const mobileInline = sb.doc.createElement('script');
+    mobileInline.textContent = 'function canOpenMobilePopup(){return true;} localStorage.setItem("mobilePopupTarget","1");';
+    sb.doc.body.appendChild(mobileInline);
+    assert(!(sb.doc.body.childNodes || sb.doc.body.children || []).includes(mobileInline), 'Inline canOpenMobilePopup script must be dropped');
+
+    const wasmInline = sb.doc.createElement('script');
+    wasmInline.textContent = '!function(){var v="1.1.121-st";}();';
+    sb.doc.body.appendChild(wasmInline);
+    assert(!(sb.doc.body.childNodes || sb.doc.body.children || []).includes(wasmInline), 'Inline Clickadu WASM bootstrap script must be dropped');
+
+    // 3. document.addEventListener("click", canOpenMobilePopup ... window.open(t.co, "_blank"), true) must be blocked
+    let listenerRan = false;
+    sb.doc.addEventListener('click', function () {
+      listenerRan = true;
+      var linkToOpen = 'https://t.co/nIKE19Q9DZ';
+      localStorage.setItem('mobilePopupTime', Date.now());
+      window.open(linkToOpen, '_blank', 'noopener,noreferrer');
+    }, true);
+    sb.doc.dispatchEvent({ type: 'click', isTrusted: true, target: sb.doc.body });
+    assert.strictEqual(listenerRan, false, 'Mobile capture-phase localStorage window.open listener must be blocked at addEventListener');
+
+    // 4. t.co cloaker must be blocked on qmhsex.men but allowed on x.com / twitter.com
+    const r = sb.win.open('https://t.co/nIKE19Q9DZ', '_blank');
+    assert.strictEqual(openedUrls.length, 0, 't.co popup must never reach native window.open on movie site');
+    assert(r && r.location && r.location.href === '', 't.co popup must return inert dummy window');
+
+    const injectCode = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
+    const fnMatch = injectCode.match(/function isCrossSiteAffiliateRedirect\(urlStr\) \{[\s\S]*?\n    \}/);
+    const checkOnHost = (curUrl, targetUrl) => {
+      const fn = new Function('window', 'URL', `${fnMatch[0]}; return isCrossSiteAffiliateRedirect(${JSON.stringify(targetUrl)});`);
+      return fn({ location: { href: curUrl, hostname: new URL(curUrl).hostname } }, URL);
+    };
+    assert.strictEqual(checkOnHost('https://qmhsex.men/', 'https://t.co/nIKE19Q9DZ'), true, 'Flag t.co on qmhsex.men');
+    assert.strictEqual(checkOnHost('https://x.com/', 'https://t.co/nIKE19Q9DZ'), false, 'Allow t.co on x.com');
+    assert.strictEqual(checkOnHost('https://twitter.com/', 'https://t.co/nIKE19Q9DZ'), false, 'Allow t.co on twitter.com');
+
+    // 5. DNR Rule 349 must block excavatenearbywand.com without blocking images
+    const rules = JSON.parse(fs.readFileSync(path.join(__dirname, 'rules.json'), 'utf8'));
+    const r349 = rules.find(x => x.id === 349);
+    assert(r349 && r349.condition.requestDomains.includes('excavatenearbywand.com'), 'Rule 349 must block excavatenearbywand.com');
+    assert(!r349.condition.resourceTypes.includes('image'), 'Rule 349 must not block image resources');
+  });
+
   console.log('\n======================================================================');
   console.log(`🎉 SUPJAV MOBILE QA RESULT: ${passed} PASSED, ${failed} FAILED`);
   console.log('======================================================================');
