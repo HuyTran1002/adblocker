@@ -18,7 +18,7 @@
           <img class="logo-icon" src="icon128.png" width="30" height="30" alt="WebShield">
           <div class="brand-text">
             <h1>WebShield</h1>
-            <span class="version">v5.2.9</span>
+            <span class="version">v5.3.1</span>
           </div>
         </div>
 
@@ -43,6 +43,10 @@
 
       <!-- Main Status Card -->
       <main class="main-content">
+        <div id="host-permission-banner" style="display:none;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;line-height:1.4;color:#fde68a;">
+          <div style="margin-bottom:6px;">⚠️ Chưa cấp quyền chặn trên mọi trang web (Firefox Mobile). Bật để chặn popunder &amp; lớp phủ.</div>
+          <button id="grant-host-permission-btn" type="button" style="width:100%;padding:6px 10px;border:none;border-radius:7px;background:#f59e0b;color:#111827;font-weight:600;cursor:pointer;">Cấp quyền ngay</button>
+        </div>
         <div class="status-card" id="status-card">
           <div class="status-header">
             <span class="status-badge" id="status-badge">Đang bảo vệ</span>

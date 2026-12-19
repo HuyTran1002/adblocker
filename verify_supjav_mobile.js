@@ -1468,6 +1468,235 @@ async function run() {
     assert(pickerSrc.includes('return isSafeManualSelector(anchored, el) ? anchored : null;'), 'Step 8 must return null when anchored selector fails isSafeManualSelector');
   });
 
+  await test('6.10 Smart Player Blur Cleaner & Cross-Site TikTok/Shopee Redirect Shield (zero conflict with buttons/progress/posters)', () => {
+    // 1. Cross-site affiliate redirects must be blocked on movie sites
+    const movieSb = createMobileSandbox({ url: 'https://example-movie.site/watch/123', isIframe: false });
+    let openedUrls = [];
+    movieSb.win.open = (u) => { openedUrls.push(u); return { closed: false }; };
+    movieSb.runInject();
+    const r1 = movieSb.win.open('https://vt.tiktok.com/ZSabc123/', '_blank');
+    const r2 = movieSb.win.open('https://s.shopee.vn/xyz123', '_blank');
+    const r3 = movieSb.win.open('https://www.tiktok.com/t/ZP8abc/', '_blank');
+    assert.strictEqual(openedUrls.length, 0, 'Zero affiliate popups may reach native window.open');
+    assert(r1 && r1.location && r1.location.href === '', 'vt.tiktok.com popup must return inert dummy window');
+    assert(r2 && r2.location && r2.location.href === '', 's.shopee.vn popup must return inert dummy window');
+    assert(r3 && r3.location && r3.location.href === '', 'tiktok.com/t/ popup must return inert dummy window');
+
+    // 2. Same-platform TikTok/Shopee navigation must NOT be blocked by isCrossSiteAffiliateRedirect
+    const injectCode = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
+    const fnMatch = injectCode.match(/function isCrossSiteAffiliateRedirect\(urlStr\) \{[\s\S]*?\n    \}/);
+    assert(fnMatch, 'isCrossSiteAffiliateRedirect must exist in inject.js');
+    const checkOnHost = (curUrl, targetUrl) => {
+      const fn = new Function('window', 'URL', `${fnMatch[0]}; return isCrossSiteAffiliateRedirect(${JSON.stringify(targetUrl)});`);
+      return fn({ location: { href: curUrl, hostname: new URL(curUrl).hostname } }, URL);
+    };
+    assert.strictEqual(checkOnHost('https://www.tiktok.com/', 'https://vt.tiktok.com/ZSabc123/'), false, 'Never block vt.tiktok.com on tiktok.com');
+    assert.strictEqual(checkOnHost('https://shopee.vn/', 'https://s.shopee.vn/xyz'), false, 'Never block s.shopee.vn on shopee.vn');
+    assert.strictEqual(checkOnHost('https://example-movie.site/', 'https://vt.tiktok.com/ZSabc123/'), true, 'Flag vt.tiktok.com on movie site');
+
+    // 3. Execute cleanPlayerBlurOverlays() against player DOM containing buttons, progress bar, poster & dynamic preview <video>
+    const contentCode = fs.readFileSync(path.join(__dirname, 'content.js'), 'utf8');
+    const affMatch = contentCode.match(/function isCrossSiteAffiliateUrl\(urlStr\) \{[\s\S]*?\n    \}/);
+    const cleanerMatch = contentCode.match(/function cleanPlayerBlurOverlays\(\) \{[\s\S]*?\n    \}/);
+    assert(affMatch && cleanerMatch, 'isCrossSiteAffiliateUrl and cleanPlayerBlurOverlays must exist in content.js');
+
+    const makeEl = (tag, opts = {}) => {
+      const styleMap = Object.assign({}, opts.style || {});
+      const attrs = Object.assign({}, opts.attrs || {});
+      return {
+        tagName: tag.toUpperCase(),
+        className: opts.className || '',
+        id: opts.id || '',
+        children: [],
+        parentElement: opts.parentElement || null,
+        _rect: opts.rect || { left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 },
+        _comp: opts.comp || {},
+        style: {
+          setProperty(k, v) { styleMap[k] = v; },
+          getPropertyValue(k) { return styleMap[k] || ''; },
+          _map: styleMap
+        },
+        getAttribute(k) { return k === 'class' ? this.className : (k === 'id' ? this.id : (attrs[k] ?? null)); },
+        setAttribute(k, v) { attrs[k] = String(v); },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+        getBoundingClientRect() { return this._rect; },
+        matches(sel) {
+          const cls = ' ' + this.className + ' ';
+          if (sel.includes('.plyr__controls') && cls.includes(' plyr__controls ')) return true;
+          if (sel.includes('.plyr__control') && cls.includes(' plyr__control ')) return true;
+          if (sel.includes('.plyr__progress') && cls.includes(' plyr__progress ')) return true;
+          if (sel.includes('.plyr__poster') && cls.includes(' plyr__poster ')) return true;
+          if (sel.includes('[role="slider"]') && attrs.role === 'slider') return true;
+          if (sel.includes('input[type="range"]') && this.tagName === 'INPUT' && attrs.type === 'range') return true;
+          if (sel.includes('[class*="progress" i]') && /progress/i.test(this.className)) return true;
+          if (sel.includes('[class*="poster" i]') && /poster/i.test(this.className)) return true;
+          if (sel.includes('[class*="preview" i]') && /preview/i.test(this.className)) return true;
+          if (sel.includes('[class*="thumb" i]') && /thumb/i.test(this.className)) return true;
+          return false;
+        },
+        closest(sel) {
+          let c = this;
+          while (c) {
+            const tokens = c.className ? c.className.split(/\s+/) : [];
+            if (/(?:^|,\s*)\.plyr(?:\s|,|$)/.test(sel) && tokens.includes('plyr')) return c;
+            if (c.matches(sel)) return c;
+            c = c.parentElement;
+          }
+          return null;
+        },
+        querySelector(sel) {
+          for (const ch of this.children) {
+            if (sel.includes('input[type="range"]') && ch.tagName === 'INPUT' && ch.getAttribute('type') === 'range') return ch;
+            if (sel.includes('[role="slider"]') && ch.getAttribute('role') === 'slider') return ch;
+            if (ch.matches && ch.matches(sel)) return ch;
+            const nested = ch.querySelector ? ch.querySelector(sel) : null;
+            if (nested) return nested;
+          }
+          return null;
+        },
+        querySelectorAll(sel) {
+          const out = [];
+          const walk = (node) => {
+            for (const ch of node.children) {
+              if (sel === 'a[href]' && ch.tagName === 'A' && ch.getAttribute('href')) out.push(ch);
+              else if (sel === 'div, a, section' && ['DIV', 'A', 'SECTION'].includes(ch.tagName)) out.push(ch);
+              walk(ch);
+            }
+          };
+          walk(this);
+          return out;
+        }
+      };
+    };
+
+    const player = makeEl('div', { className: 'plyr', rect: { left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 } });
+    const mainVid = makeEl('video', { parentElement: player, rect: { left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 }, comp: { filter: 'blur(8px)' } });
+    const previewVid = makeEl('video', { className: 'preview-thumb', rect: { left: 0, top: 400, right: 160, bottom: 490, width: 160, height: 90 }, comp: { filter: 'blur(4px)' } });
+    const controls = makeEl('div', { className: 'plyr__controls', parentElement: player, rect: { left: 0, top: 310, right: 640, bottom: 360, width: 640, height: 50 }, comp: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.7)' } });
+    const playBtn = makeEl('button', { className: 'plyr__control', parentElement: controls });
+    const progress = makeEl('div', { className: 'plyr__progress', parentElement: controls, comp: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.5)' } });
+    const slider = makeEl('input', { parentElement: progress, attrs: { type: 'range', role: 'slider' } });
+    const poster = makeEl('div', { className: 'plyr__poster', parentElement: player, rect: { left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 }, comp: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(6px)' } });
+    const adOverlay = makeEl('div', { className: 'player-blur-gate', parentElement: player, rect: { left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 }, comp: { position: 'absolute', backdropFilter: 'blur(10px)', backgroundColor: 'rgba(0,0,0,0.4)' } });
+    const adLink = makeEl('a', { parentElement: adOverlay, attrs: { href: 'https://vt.tiktok.com/ZSabc123/' } });
+
+    // Disguised ad overlay using "video-preview-poster" class + fake button/img CTA
+    const disguisedAd = makeEl('div', { className: 'video-preview-poster', parentElement: player, rect: { left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 }, comp: { position: 'absolute', backdropFilter: 'blur(8px)', backgroundColor: 'rgba(0,0,0,0.5)' } });
+    const disguisedLink = makeEl('a', { parentElement: disguisedAd, attrs: { href: 'https://vt.tiktok.com/ZSdisguised/' } });
+    const disguisedBtn = makeEl('button', { parentElement: disguisedLink });
+    const disguisedImg = makeEl('img', { className: 'ad-thumb', parentElement: disguisedLink });
+    disguisedLink.children.push(disguisedBtn, disguisedImg);
+    disguisedAd.children.push(disguisedLink);
+
+    controls.children.push(playBtn, progress);
+    progress.children.push(slider);
+    adOverlay.children.push(adLink);
+    player.children.push(mainVid, controls, poster, adOverlay, disguisedAd);
+
+    const fakeDoc = {
+      fullscreenElement: null,
+      querySelectorAll(sel) { return sel === 'video' ? [mainVid, previewVid] : []; }
+    };
+    const fakeWin = {
+      location: { href: 'https://example-movie.site/watch/1', hostname: 'example-movie.site' },
+      getComputedStyle(el) { return el._comp || {}; }
+    };
+    const runCleaner = new Function(
+      'window', 'document', 'URL', 'isYtDomain', 'currentEnabledState', 'isCurrentPageWhitelisted', 'isTargetPickerActive', 'isExtensionElement', 'getSafeId', 'adUrlRegex', 'gamblingRegex', 'reportAdBlocked',
+      `${affMatch[0]}\n${cleanerMatch[0]}\ncleanPlayerBlurOverlays();`
+    );
+    runCleaner(fakeWin, fakeDoc, URL, false, true, () => false, false, () => false, (e) => e.id || '', /adserver/i, /casino/i, () => {});
+
+    assert.strictEqual(mainVid.style.getPropertyValue('filter'), 'none', 'Main player video must be unblurred');
+    assert.strictEqual(previewVid.style.getPropertyValue('filter'), '', 'Small thumbnail preview video must NOT be touched');
+    assert.strictEqual(adOverlay.hasAttribute('data-ad-blocked'), true, 'Player blur overlay with vt.tiktok.com link must be blocked');
+    assert.strictEqual(adOverlay.style.getPropertyValue('display'), 'none', 'Player blur overlay must be hidden');
+    assert.strictEqual(disguisedAd.hasAttribute('data-ad-blocked'), true, 'Disguised video-preview-poster ad overlay with vt.tiktok.com CTA must be blocked');
+    assert.strictEqual(controls.hasAttribute('data-ad-blocked'), false, 'Player control bar must NEVER be blocked');
+    assert.strictEqual(progress.hasAttribute('data-ad-blocked'), false, 'Player progress/seekbar must NEVER be blocked');
+    assert.strictEqual(poster.hasAttribute('data-ad-blocked'), false, 'Legitimate dynamic player poster (no ad link) must NEVER be blocked');
+  });
+
+  await test('6.11 Firefox Android MV3 hardening: DNR hostname validation + batching, host-permission banner, & mobile sticky edge-banner cleaner', () => {
+    const bgCode = fs.readFileSync(path.join(__dirname, 'background.js'), 'utf8');
+    assert(bgCode.includes('VALID_DNR_DOMAIN_RE'), 'background.js must strictly validate RFC/ASCII hostnames before DNR chunking');
+    assert(bgCode.includes('const BATCH_SIZE = 100;'), 'background.js must apply dynamic DNR rules in safe batches with fallback');
+    assert(!bgCode.includes('allDomains.size > 0 ? Math.min(allDomains.size, 50000) : 25420'), 'background.js must NOT report fake appliedAdDomains counts');
+
+    const popupHtml = fs.readFileSync(path.join(__dirname, 'popup.html'), 'utf8');
+    const popupJs = fs.readFileSync(path.join(__dirname, 'popup.js'), 'utf8');
+    assert(popupHtml.includes('id="host-permission-banner"') && popupHtml.includes('id="grant-host-permission-btn"'), 'popup.html must provide host-permission prompt for Firefox Mobile');
+    assert(popupJs.includes('chrome.permissions.contains') && popupJs.includes('chrome.permissions.request'), 'popup.js must check and request *://*/* permission');
+
+    const contentCode = fs.readFileSync(path.join(__dirname, 'content.js'), 'utf8');
+    const affMatch = contentCode.match(/function isCrossSiteAffiliateUrl\(urlStr\) \{[\s\S]*?\n    \}/);
+    const stickyMatch = contentCode.match(/function cleanMobileStickyAdBanners\(\) \{[\s\S]*?\n    \}/);
+    assert(affMatch && stickyMatch, 'cleanMobileStickyAdBanners must exist in content.js');
+
+    const makeNode = (tag, opts = {}) => {
+      const styleMap = {};
+      const attrs = Object.assign({}, opts.attrs || {});
+      return {
+        tagName: tag.toUpperCase(),
+        className: opts.className || '',
+        id: opts.id || '',
+        children: opts.children || [],
+        parentElement: opts.parentElement || null,
+        _rect: opts.rect || { left: 0, top: 700, right: 390, bottom: 780, width: 390, height: 80 },
+        _comp: opts.comp || { position: 'fixed' },
+        style: { setProperty(k, v) { styleMap[k] = v; }, getPropertyValue(k) { return styleMap[k] || ''; } },
+        getAttribute(k) { return k === 'class' ? this.className : (k === 'id' ? this.id : (attrs[k] ?? null)); },
+        setAttribute(k, v) { attrs[k] = String(v); },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+        getBoundingClientRect() { return this._rect; },
+        matches(sel) {
+          const t = this.tagName.toLowerCase();
+          if (sel.includes(t) && ['header', 'nav', 'footer', 'form'].includes(t)) return true;
+          if (sel.includes('.navbar') && this.className.split(/\s+/).includes('navbar')) return true;
+          if (sel.includes('.header') && this.className.split(/\s+/).includes('header')) return true;
+          return false;
+        },
+        closest(sel) { return this.matches(sel) ? this : null; },
+        querySelector() { return null; },
+        querySelectorAll(sel) {
+          const out = [];
+          const walk = (n) => {
+            for (const c of n.children || []) {
+              if (sel === 'a[href]' && c.tagName === 'A' && c.getAttribute('href')) out.push(c);
+              if (sel === 'iframe[src]' && c.tagName === 'IFRAME' && c.getAttribute('src')) out.push(c);
+              walk(c);
+            }
+          };
+          walk(this);
+          return out;
+        }
+      };
+    };
+
+    const adLink = makeNode('a', { attrs: { href: 'https://vt.tiktok.com/ZSmobile/' } });
+    const bottomBanner = makeNode('div', { className: 'mobile-bar', children: [adLink], rect: { left: 0, top: 720, right: 390, bottom: 780, width: 390, height: 60 }, comp: { position: 'fixed' } });
+    const fixedHeader = makeNode('header', { className: 'navbar', children: [makeNode('a', { attrs: { href: '/home' } })], rect: { left: 0, top: 0, right: 390, bottom: 56, width: 390, height: 56 }, comp: { position: 'fixed' } });
+    const fakeDoc = {
+      fullscreenElement: null,
+      documentElement: { clientWidth: 390, clientHeight: 780 },
+      querySelectorAll(sel) { return sel === 'div, aside, section, a' ? [bottomBanner, fixedHeader] : []; }
+    };
+    const fakeWin = {
+      innerWidth: 390,
+      innerHeight: 780,
+      location: { href: 'https://example-movie.site/', hostname: 'example-movie.site' },
+      getComputedStyle(el) { return el._comp || {}; }
+    };
+    const runSticky = new Function(
+      'window', 'document', 'URL', 'isYtDomain', 'currentEnabledState', 'isCurrentPageWhitelisted', 'isTargetPickerActive', 'isExtensionElement', 'isInsideVideoPlayer', 'isVideoPlayerOrControls', 'getSafeId', 'adUrlRegex', 'gamblingRegex', 'reportAdBlocked',
+      `${affMatch[0]}\n${stickyMatch[0]}\ncleanMobileStickyAdBanners();`
+    );
+    runSticky(fakeWin, fakeDoc, URL, false, true, () => false, false, () => false, () => false, () => false, (e) => e.id || '', /adserver/i, /casino/i, () => {});
+
+    assert.strictEqual(bottomBanner.hasAttribute('data-ad-blocked'), true, 'Fixed mobile bottom ad banner with vt.tiktok.com must be hidden');
+    assert.strictEqual(fixedHeader.hasAttribute('data-ad-blocked'), false, 'Fixed site <header class="navbar"> must NEVER be hidden');
+  });
+
   console.log('\n======================================================================');
   console.log(`🎉 SUPJAV MOBILE QA RESULT: ${passed} PASSED, ${failed} FAILED`);
   console.log('======================================================================');

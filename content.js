@@ -998,10 +998,13 @@ if (currentEnabledState) {
         return;
       }
 
-      // Handle ad block report
+      // Handle ad block report (sanitize untrusted page-world postMessage fields)
       if (event.data.type === 'ANTI_POPUP_BLOCKED_EVENT') {
         if (!currentEnabledState) return;
-        reportAdBlocked(event.data.url, event.data.reason, event.data.count);
+        const safeUrl = typeof event.data.url === 'string' ? event.data.url.slice(0, 300) : '';
+        const safeReason = typeof event.data.reason === 'string' ? event.data.reason.slice(0, 300) : '';
+        const safeCount = Math.max(1, Math.min(50, parseInt(event.data.count, 10) || 1));
+        reportAdBlocked(safeUrl, safeReason, safeCount);
       }
     }
     if (!isYtDomain) {
@@ -1740,6 +1743,213 @@ if (currentEnabledState) {
       return false;
     }
 
+    function isCrossSiteAffiliateUrl(urlStr) {
+      if (!urlStr || typeof urlStr !== 'string') return false;
+      try {
+        const curH = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
+        if (/(?:^|\.)(?:tiktok\.com|shopee\.vn|lazada\.vn)$/i.test(curH)) return false;
+        const parsed = new URL(urlStr, window.location.href);
+        const h = parsed.hostname.toLowerCase();
+        if (/(?:^|\.)(?:vt\.tiktok\.com|vm\.tiktok\.com|s\.shopee\.vn|shope\.ee|shp\.ee|s\.lazada\.vn|c\.lazada\.vn|go\.isclix\.com|fast\.accesstrade\.com\.vn)$/i.test(h)) {
+          return true;
+        }
+        if (/(?:^|\.)tiktok\.com$/i.test(h) && /^\/(?:t|Z[A-Za-z0-9]+)/.test(parsed.pathname)) {
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    // Smart Player Blur & Ad-Overlay Cleaner
+    // Strictly protects ALL player buttons, control bars, seekbars/progress bars, sliders, subtitles, and dynamic posters.
+    function cleanPlayerBlurOverlays() {
+      if (isYtDomain || !currentEnabledState || isCurrentPageWhitelisted() || isTargetPickerActive) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement) return;
+
+      // Tier 1 (Hard): exact native player controls, seekbars, sliders — NEVER touch
+      const NATIVE_CONTROL_SEL =
+        '.plyr__controls, .plyr__progress, .plyr__menu, ' +
+        '.vjs-control-bar, .vjs-progress-control, .vjs-big-play-button, ' +
+        '.jw-controls, .jw-slider-time, .dplayer-controller, .dplayer-bar-wrap, ' +
+        '.art-bottom, .art-controls, .art-progress, .fp-controls, .fp-timeline, ' +
+        '[role="slider"], [role="progressbar"], input[type="range"]';
+
+      // Tier 2 (Conditional): exact native posters — protected UNLESS confirmed ad/affiliate evidence is inside
+      const NATIVE_POSTER_SEL = '.plyr__poster, .vjs-poster, .jw-preview, .art-poster';
+
+      const HARD_PROTECTED_TAGS = new Set(['video', 'audio', 'canvas', 'iframe', 'input', 'select', 'textarea']);
+
+      try {
+        const curHost = (window.location.hostname || '').toLowerCase();
+        const videos = document.querySelectorAll('video');
+        videos.forEach(vid => {
+          if (!vid || typeof vid.getBoundingClientRect !== 'function') return;
+          const vRect = vid.getBoundingClientRect();
+          const inKnownPlayer = !!(vid.closest && vid.closest('.plyr, .jwplayer, .video-js, .dplayer, .artplayer, .kt-player, .fp-player, #player, .video-player'));
+          const isMainPlayer = (vRect.width >= 200 && vRect.height >= 120) || inKnownPlayer;
+          if (!isMainPlayer) return;
+
+          // Step A: Unblur main <video> only when filter contains blur(
+          const vStyle = window.getComputedStyle(vid);
+          const vFilter = (vStyle && (vStyle.filter || vStyle.webkitFilter)) || '';
+          if (vFilter.includes('blur(')) {
+            vid.style.setProperty('filter', 'none', 'important');
+            vid.style.setProperty('-webkit-filter', 'none', 'important');
+          }
+
+          // Step B: Inspect overlay candidates overlapping >= 50% of player box
+          const container = (vid.closest && vid.closest('.plyr, .jwplayer, .video-js, .dplayer, .artplayer, .kt-player, .fp-player, #player, .video-player')) || vid.parentElement;
+          if (!container || typeof container.querySelectorAll !== 'function') return;
+          const cRect = container.getBoundingClientRect();
+          const baseRect = (cRect.width >= 200 && cRect.height >= 120) ? cRect : vRect;
+          const baseArea = baseRect.width * baseRect.height;
+          if (baseArea <= 0) return;
+
+          const candidates = container.querySelectorAll('div, a, section');
+          candidates.forEach(el => {
+            if (!el || el === container || el.hasAttribute('data-ad-blocked') || isExtensionElement(el)) return;
+            const tag = (el.tagName || '').toLowerCase();
+            if (HARD_PROTECTED_TAGS.has(tag)) return;
+            if ((el.matches && el.matches(NATIVE_CONTROL_SEL)) || (el.closest && el.closest(NATIVE_CONTROL_SEL))) return;
+            if (el.querySelector && el.querySelector('video, audio, iframe, input[type="range"], [role="slider"], [role="progressbar"], ' + NATIVE_CONTROL_SEL)) return;
+
+            const st = window.getComputedStyle(el);
+            if (!st || (st.position !== 'absolute' && st.position !== 'fixed')) return;
+
+            const r = el.getBoundingClientRect();
+            const overlapW = Math.max(0, Math.min(r.right, baseRect.right) - Math.max(r.left, baseRect.left));
+            const overlapH = Math.max(0, Math.min(r.bottom, baseRect.bottom) - Math.max(r.top, baseRect.top));
+            if ((overlapW * overlapH) < baseArea * 0.5) return;
+
+            const backdrop = st.backdropFilter || st.webkitBackdropFilter || '';
+            const filter = st.filter || st.webkitFilter || '';
+            let bgAlpha = 0;
+            const bg = st.backgroundColor || '';
+            const bgMatch = bg.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/);
+            if (bgMatch && bgMatch[1]) bgAlpha = parseFloat(bgMatch[1]);
+            else if (bg.startsWith('rgb(')) bgAlpha = 1;
+
+            const obscures = backdrop.includes('blur(') || filter.includes('blur(') || bgAlpha >= 0.25;
+            if (!obscures) return;
+
+            // Gather ad/redirect evidence (distinguish high-confidence confirmed ad/affiliate from generic external link)
+            const elId = getSafeId(el).toLowerCase();
+            const elCls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
+            const hasExplicitAdClass = /(?:ad-overlay|overlay-ad|_playeroverlay|player-ad|ads-overlay|video-ad-overlay|tiktok-overlay|blur-gate)/i.test(elId + ' ' + elCls);
+            const onclickAttr = (el.getAttribute && el.getAttribute('onclick')) || '';
+            const hasAdOnclick = /(?:window\.open|location\.|tiktok|shopee|lazada)/i.test(onclickAttr);
+
+            let hasHighConfAdLink = false;
+            let hasExternalLink = false;
+            const links = tag === 'a' ? [el] : (el.querySelectorAll ? Array.from(el.querySelectorAll('a[href]')) : []);
+            for (const a of links) {
+              const href = a.getAttribute ? (a.getAttribute('href') || '') : (a.href || '');
+              if (!href || href.startsWith('#') || href.startsWith('javascript:')) continue;
+              if (isCrossSiteAffiliateUrl(href) || adUrlRegex.test(href.toLowerCase()) || gamblingRegex.test(href.toLowerCase())) {
+                hasHighConfAdLink = true;
+                break;
+              }
+              try {
+                const linkHost = new URL(href, window.location.href).hostname.toLowerCase();
+                if (linkHost && linkHost !== curHost && !linkHost.endsWith('.' + curHost)) {
+                  hasExternalLink = true;
+                }
+              } catch (e) {}
+            }
+
+            // Tier 2: native posters survive unless confirmed high-confidence ad/affiliate evidence is inside
+            const isNativePoster = (el.matches && el.matches(NATIVE_POSTER_SEL)) || (el.closest && el.closest(NATIVE_POSTER_SEL));
+            if (isNativePoster && !hasHighConfAdLink && !hasAdOnclick) return;
+
+            if (!hasExplicitAdClass && !hasAdOnclick && !hasHighConfAdLink && !hasExternalLink) return;
+
+            el.setAttribute('data-ad-blocked', 'true');
+            el.style.setProperty('display', 'none', 'important');
+            el.style.setProperty('visibility', 'hidden', 'important');
+            el.style.setProperty('pointer-events', 'none', 'important');
+            el.style.setProperty('backdrop-filter', 'none', 'important');
+            el.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+            reportAdBlocked(curHost || window.location.href, 'Gỡ lớp phủ mờ/điều hướng che trình phát video');
+          });
+        });
+      } catch (e) {}
+    }
+
+    // Mobile Sticky Edge-Banner Cleaner (catfish / floating top-or-bottom banners)
+    // Strictly skips <header>, <nav>, <footer>, <form>, search/inputs, video players, and normal site nav bars.
+    function cleanMobileStickyAdBanners() {
+      if (isYtDomain || !currentEnabledState || isCurrentPageWhitelisted() || isTargetPickerActive) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement) return;
+      try {
+        const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        if (vw === 0 || vh === 0) return;
+        const curHost = (window.location.hostname || '').toLowerCase();
+        const SKIP_LANDMARK = 'header, nav, footer, form, [role="banner"], [role="navigation"], [role="search"], .header, #header, .navbar, #navbar';
+        const candidates = document.querySelectorAll('div, aside, section, a');
+        candidates.forEach(el => {
+          if (!el || el.hasAttribute('data-ad-blocked') || isExtensionElement(el)) return;
+          if ((el.matches && el.matches(SKIP_LANDMARK)) || (el.closest && el.closest(SKIP_LANDMARK))) return;
+          if (isInsideVideoPlayer(el) || isVideoPlayerOrControls(el)) return;
+          if (el.querySelector && el.querySelector('video, audio, input, select, textarea, header, nav, form')) return;
+
+          const st = window.getComputedStyle(el);
+          if (!st || st.position !== 'fixed') return;
+          const r = el.getBoundingClientRect();
+          if (r.height < 30 || r.height > 220 || r.width < vw * 0.45) return;
+          const hugsTop = r.top <= 10;
+          const hugsBottom = r.bottom >= vh - 10;
+          if (!hugsTop && !hugsBottom) return;
+
+          const tag = (el.tagName || '').toLowerCase();
+          const links = tag === 'a' ? [el] : (el.querySelectorAll ? Array.from(el.querySelectorAll('a[href]')) : []);
+          let sameOriginLinks = 0;
+          let hasAdLink = false;
+          for (const a of links) {
+            const href = a.getAttribute ? (a.getAttribute('href') || '') : (a.href || '');
+            if (!href || href.startsWith('#') || href.startsWith('javascript:')) continue;
+            const hrefLower = href.toLowerCase();
+            if (isCrossSiteAffiliateUrl(href) || adUrlRegex.test(hrefLower) || gamblingRegex.test(hrefLower)) {
+              hasAdLink = true;
+              break;
+            }
+            try {
+              const linkHost = new URL(href, window.location.href).hostname.toLowerCase();
+              const isExt = linkHost && linkHost !== curHost && !linkHost.endsWith('.' + curHost);
+              if (isExt) {
+                if (a.querySelector && a.querySelector('img')) {
+                  hasAdLink = true;
+                  break;
+                }
+              } else {
+                sameOriginLinks++;
+              }
+            } catch (e) {}
+          }
+          if (sameOriginLinks >= 3 && !hasAdLink) return;
+
+          const elId = getSafeId(el).toLowerCase();
+          const elCls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
+          const hasStickyAdName = /(?:catfish|float-ad|ad-float|sticky-ad|bottom-ad|ad-banner|ad-bar)/i.test(elId + ' ' + elCls);
+          let hasAdIframe = false;
+          if (el.querySelectorAll) {
+            const iframes = el.querySelectorAll('iframe[src]');
+            for (const ifr of iframes) {
+              const iSrc = (ifr.getAttribute('src') || '').toLowerCase();
+              if (adUrlRegex.test(iSrc) || gamblingRegex.test(iSrc)) { hasAdIframe = true; break; }
+            }
+          }
+          if (!hasAdLink && !hasAdIframe && !hasStickyAdName) return;
+
+          el.setAttribute('data-ad-blocked', 'true');
+          el.style.setProperty('display', 'none', 'important');
+          el.style.setProperty('visibility', 'hidden', 'important');
+          el.style.setProperty('pointer-events', 'none', 'important');
+          reportAdBlocked(curHost || window.location.href, 'Ẩn banner dính cạnh màn hình mobile');
+        });
+      } catch (e) {}
+    }
+
     // Heuristic Overlay & Backdrop Detection (Safe Heuristic)
     // Standard 3: Lớp phủ quảng cáo bị xử lý CHỈ ĐƯỢC PHÉP khi thỏa mãn:
     // + isInsideVideoPlayer(el) === false
@@ -1886,6 +2096,8 @@ if (currentEnabledState) {
             });
           }
         });
+        cleanPlayerBlurOverlays();
+        cleanMobileStickyAdBanners();
       } catch(e) {
         console.error('[Anti Pop-Under] Overlay detection error:', e);
       }

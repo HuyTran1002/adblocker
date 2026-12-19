@@ -475,7 +475,7 @@
 
   // Universal Transparent Clickjack & Floating Ad Overlay Interceptor (Pre-DOM Drop Hook)
   // Preemptively catches and drops ad containers from known malicious ad networks
-  try {
+  if (!isCurrentPageWhitelisted()) try {
     function isSuspectOverlayNode(node) {
       if (!node || node.nodeType !== 1) return false;
       if (isYouTube || !isEnabled() || isCurrentPageWhitelisted()) return false;
@@ -2755,6 +2755,44 @@
         isExternal = targetHost && targetHost !== currentHost && !targetHost.endsWith('.' + currentHost);
       } catch (e) {
         isBlank = true;
+      }
+    }
+
+    // Chặn điều hướng TikTok/Shopee/Lazada affiliate cross-site (không bao giờ chặn khi đang ở chính các trang đó)
+    function isCrossSiteAffiliateRedirect(urlStr) {
+      if (!urlStr || typeof urlStr !== 'string') return false;
+      try {
+        const curH = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
+        if (/(?:^|\.)(?:tiktok\.com|shopee\.vn|lazada\.vn)$/i.test(curH)) return false;
+        const parsed = new URL(urlStr, window.location.href);
+        const h = parsed.hostname.toLowerCase();
+        if (/(?:^|\.)(?:vt\.tiktok\.com|vm\.tiktok\.com|s\.shopee\.vn|shope\.ee|shp\.ee|s\.lazada\.vn|c\.lazada\.vn|go\.isclix\.com|fast\.accesstrade\.com\.vn)$/i.test(h)) {
+          return true;
+        }
+        if (/(?:^|\.)tiktok\.com$/i.test(h) && /^\/(?:t|Z[A-Za-z0-9]+)/.test(parsed.pathname)) {
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    if (isCrossSiteAffiliateRedirect(url)) {
+      if (isLocationChange || isWindowOpen || context.includes('_blank') || context.includes('form')) {
+        reportBlocked(url, `Blocked cross-site affiliate/social redirect (${context})`);
+        return false;
+      }
+      if (isAnchorClick) {
+        if (!isRecentInteraction) {
+          reportBlocked(url, `Blocked unrequested affiliate/social redirect (${context})`);
+          return false;
+        }
+        if (lastInteractionEvent && lastInteractionEvent.target) {
+          const t = lastInteractionEvent.target;
+          if (isInsideVideoPlayer(t) || isMovieBannerOrPoster(t)) {
+            reportBlocked(url, `Blocked affiliate/social redirect from player/poster click (${context})`);
+            return false;
+          }
+        }
       }
     }
 

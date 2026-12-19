@@ -2,7 +2,7 @@
 if (typeof chrome === "undefined" || !chrome.storage) {
   window.chrome = {
     runtime: {
-      getManifest: () => ({ version: "5.2.9" }),
+      getManifest: () => ({ version: "5.3.1" }),
       sendMessage: (msg, cb) => { if (cb) cb({ success: true }); }
     },
     storage: {
@@ -50,6 +50,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const versionEl = document.querySelector(".version");
     if (versionEl && chrome && chrome.runtime && chrome.runtime.getManifest) {
       versionEl.textContent = `v${chrome.runtime.getManifest().version}`;
+    }
+  } catch (e) { }
+
+  // Firefox Android MV3 host permission check (*://*/* is opt-in on mobile)
+  try {
+    const permBanner = document.getElementById("host-permission-banner");
+    const grantPermBtn = document.getElementById("grant-host-permission-btn");
+    if (permBanner && grantPermBtn && chrome && chrome.permissions && chrome.permissions.contains && chrome.permissions.request) {
+      chrome.permissions.contains({ origins: ["*://*/*"] }, (granted) => {
+        if (!granted) permBanner.style.display = "block";
+      });
+      grantPermBtn.addEventListener("click", () => {
+        chrome.permissions.request({ origins: ["*://*/*"] }, (granted) => {
+          if (granted) {
+            permBanner.style.display = "none";
+            if (chrome.tabs && chrome.tabs.query && chrome.tabs.reload) {
+              chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                if (tabs && tabs[0] && tabs[0].id !== undefined) chrome.tabs.reload(tabs[0].id);
+              });
+            }
+          }
+        });
+      });
     }
   } catch (e) { }
 
@@ -202,8 +225,9 @@ document.addEventListener("DOMContentLoaded", () => {
             if (displayUrl.length > 32) displayUrl = displayUrl.substring(0, 32) + "...";
           } catch (e) { }
         }
-        const countBadge = (item.count && item.count > 1)
-          ? `<span class="history-count-badge" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 9999px; padding: 0.5px 5px; font-size: 10px; font-weight: 700; margin-left: 5px;" title="${item.count} quảng cáo">${item.count} QC</span>`
+        const safeCount = Math.max(1, Math.min(9999, parseInt(item.count, 10) || 1));
+        const countBadge = safeCount > 1
+          ? `<span class="history-count-badge" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 9999px; padding: 0.5px 5px; font-size: 10px; font-weight: 700; margin-left: 5px;" title="${safeCount} quảng cáo">${safeCount} QC</span>`
           : '';
         itemEl.innerHTML = `
           <div class="history-details">
@@ -983,7 +1007,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function getReportData() {
       const manifest = chrome.runtime.getManifest();
-      const version = manifest.version || "5.2.9";
+      const version = manifest.version || "5.3.1";
       const issueType = reportIssueType ? reportIssueType.value : "Quảng cáo lọt lưới";
       const userDesc = reportDescInput ? reportDescInput.value.trim() : "";
       const now = new Date().toLocaleString("vi-VN");

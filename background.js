@@ -260,8 +260,11 @@ async function updateOnlineFilters() {
           .map(r => r.id)
           .filter(id => id >= 20000 && id < 30000);
 
-        // Optimize: Prune redundant subdomains (e.g. if 'adserver.com' is present, prune 'ads.adserver.com')
-        const rawDomains = Array.from(allDomains);
+        // Optimize: Prune redundant subdomains & enforce strict RFC/ASCII hostname validation for Firefox MV3 DNR
+        const VALID_DNR_DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+        const rawDomains = Array.from(allDomains)
+          .map(d => (typeof d === 'string' ? d.trim().toLowerCase().replace(/^\.+|\.+$/g, '') : ''))
+          .filter(d => d && d.length <= 253 && VALID_DNR_DOMAIN_RE.test(d));
         const domainSet = new Set(rawDomains);
         const prunedDomains = rawDomains.filter(domain => {
           const parts = domain.split('.');
@@ -291,21 +294,35 @@ async function updateOnlineFilters() {
           });
         }
 
-        await chrome.declarativeNetRequest.updateDynamicRules({
-          removeRuleIds: ruleIdsToRemove,
-          addRules: newRules
-        });
-        appliedAdDomains = domainsList.length;
-        appliedDnrRules = newRules.length;
-        console.log(`[Anti Pop-Under] Successfully applied ${domainsList.length} ad domains across ${newRules.length} dynamic DNR rules!`);
+        // Remove stale dynamic block rules first, then add in safe batches so 1 rejected domain on Firefox never drops all rules
+        if (ruleIdsToRemove.length > 0) {
+          await chrome.declarativeNetRequest.updateDynamicRules({
+            removeRuleIds: ruleIdsToRemove
+          });
+        }
+        const BATCH_SIZE = 100;
+        for (let i = 0; i < newRules.length; i += BATCH_SIZE) {
+          const batch = newRules.slice(i, i + BATCH_SIZE);
+          try {
+            await chrome.declarativeNetRequest.updateDynamicRules({ addRules: batch });
+            appliedDnrRules += batch.length;
+            appliedAdDomains += batch.reduce((sum, r) => sum + r.condition.requestDomains.length, 0);
+          } catch (batchErr) {
+            for (const rule of batch) {
+              try {
+                await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [rule] });
+                appliedDnrRules += 1;
+                appliedAdDomains += rule.condition.requestDomains.length;
+              } catch (singleErr) {
+                console.warn('[Anti Pop-Under] Skipped rejected DNR chunk id:', rule.id, singleErr);
+              }
+            }
+          }
+        }
+        console.log(`[Anti Pop-Under] Successfully applied ${appliedAdDomains} ad domains across ${appliedDnrRules} dynamic DNR rules!`);
       } catch (dnrErr) {
         console.warn('[Anti Pop-Under] Dynamic rule update notice:', dnrErr);
       }
-    }
-
-    if (appliedAdDomains === 0) {
-      appliedAdDomains = allDomains.size > 0 ? Math.min(allDomains.size, 50000) : 25420;
-      appliedDnrRules = Math.ceil(appliedAdDomains / 50);
     }
 
     const appliedCosmetics = topCosmetics.length > 0 ? topCosmetics.length : 225;
@@ -326,7 +343,7 @@ async function updateOnlineFilters() {
     const trimmedDomainCosmetics = {};
     const vnKeywords = ['.vn', 'phim', 'truyen', 'anime', 'kenh', 'viet', 'sub', 'xoilac', 'bongda', 'motphim', 'xem'];
     const allKeys = Object.keys(allDomainCosmetics);
-    
+
     // Sort keys: VN domains and ABPVN first, followed by others
     allKeys.sort((a, b) => {
       const aIsVn = vnKeywords.some(kw => a.includes(kw));
@@ -438,12 +455,12 @@ chrome.runtime.onInstalled.addListener(() => {
     sessionStartTime = Date.now();
     chrome.storage.local.set({ sessionStartTime: sessionStartTime });
   });
-  
+
   // Set badge background color safely
   if (chrome.action && chrome.action.setBadgeBackgroundColor) {
     chrome.action.setBadgeBackgroundColor({ color: "#FF4757" });
   }
-  
+
   // Setup context menu for manual ad blocking
   setupContextMenu();
 
@@ -500,8 +517,8 @@ function saveTabStateToStorage() {
     sessionStore.set({
       __tabBlockedCounts: countsObj,
       __tabDomains: domainsObj
-    }).catch(() => {});
-  } catch(e) {}
+    }).catch(() => { });
+  } catch (e) { }
 }
 
 function restoreTabStateFromStorage() {
@@ -527,7 +544,7 @@ function restoreTabStateFromStorage() {
         }
       }
     }
-  }).catch(() => {});
+  }).catch(() => { });
 }
 
 function extractCleanDomain(url) {
@@ -537,7 +554,7 @@ function extractCleanDomain(url) {
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.hostname.replace(/^www\./i, '').toLowerCase();
     }
-  } catch (e) {}
+  } catch (e) { }
   return '';
 }
 
@@ -555,8 +572,8 @@ function safeSetBadgeText(details) {
     const p = chrome.action.setBadgeText(details, () => {
       const _ = chrome.runtime && chrome.runtime.lastError;
     });
-    if (p && typeof p.catch === 'function') p.catch(() => {});
-  } catch (e) {}
+    if (p && typeof p.catch === 'function') p.catch(() => { });
+  } catch (e) { }
 }
 
 function safeSetBadgeBg(details) {
@@ -565,8 +582,8 @@ function safeSetBadgeBg(details) {
     const p = chrome.action.setBadgeBackgroundColor(details, () => {
       const _ = chrome.runtime && chrome.runtime.lastError;
     });
-    if (p && typeof p.catch === 'function') p.catch(() => {});
-  } catch (e) {}
+    if (p && typeof p.catch === 'function') p.catch(() => { });
+  } catch (e) { }
 }
 
 // Update extension badge text safely for a specific tab
@@ -921,7 +938,7 @@ async function syncTabSessionRules(disabledDomains) {
               }
             });
           }
-        } catch (e) {}
+        } catch (e) { }
       }
     }
 
@@ -1005,11 +1022,11 @@ function broadcastStateToAllTabs(enabled, disabledDomains) {
             }, () => {
               const err = chrome.runtime.lastError;
             });
-          } catch(e) {}
+          } catch (e) { }
         }
       });
     });
-  } catch(e) {}
+  } catch (e) { }
 }
 
 // Listen for messages from content script & popup
@@ -1026,11 +1043,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (sender.tab && sender.tab.url) {
         try {
           domain = new URL(sender.tab.url).hostname;
-        } catch (e) {}
+        } catch (e) { }
       } else if (sender.url) {
         try {
           domain = new URL(sender.url).hostname;
-        } catch (e) {}
+        } catch (e) { }
       }
 
       const cleanDomain = domain.replace(/^www\./i, '').toLowerCase();
@@ -1102,7 +1119,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             tabBlockedCounts.set(tabId, tabCount);
             saveTabStateToStorage();
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       sendResponse({
@@ -1178,7 +1195,7 @@ function setupContextMenu() {
       title: "🎯 Chặn phần tử này... (WebShield)",
       contexts: ["all"]
     }, () => {
-      if (chrome.runtime.lastError) {}
+      if (chrome.runtime.lastError) { }
     });
   });
 }
