@@ -3,7 +3,7 @@ const path = require('path');
 const vm = require('vm');
 
 console.log('===============================================================');
-console.log('🧪 QA SUITE: YOUTUBE ADGUARD-GRADE STEALTH ENGINE (v5.3.2)');
+console.log('🧪 QA SUITE: YOUTUBE ADGUARD-GRADE STEALTH ENGINE (v5.3.3)');
 console.log('===============================================================');
 
 let passCount = 0;

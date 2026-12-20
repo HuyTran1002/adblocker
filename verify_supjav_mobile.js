@@ -1766,6 +1766,76 @@ async function run() {
     const r349 = rules.find(x => x.id === 349);
     assert(r349 && r349.condition.requestDomains.includes('excavatenearbywand.com'), 'Rule 349 must block excavatenearbywand.com');
     assert(!r349.condition.resourceTypes.includes('image'), 'Rule 349 must not block image resources');
+
+    // 6. window.canOpenMobilePopup must be locked to return false
+    assert.strictEqual(typeof sb.win.canOpenMobilePopup, 'function', 'canOpenMobilePopup must be defined');
+    assert.strictEqual(sb.win.canOpenMobilePopup(), false, 'canOpenMobilePopup() must return false');
+    try { sb.win.canOpenMobilePopup = () => true; } catch (e) {}
+    assert.strictEqual(sb.win.canOpenMobilePopup(), false, 'canOpenMobilePopup must not be overwritable');
+
+    // 7. DNR Rule 350 (t.co) & Rule 351 (affiliate shorteners) must block main_frame/sub_frame without touching images
+    const r350 = rules.find(x => x.id === 350);
+    assert(r350 && r350.condition.requestDomains.includes('t.co'), 'Rule 350 must block t.co');
+    assert(r350.condition.resourceTypes.includes('main_frame') && r350.condition.resourceTypes.includes('sub_frame'), 'Rule 350 must block main_frame and sub_frame');
+    assert(r350.condition.excludedInitiatorDomains.includes('x.com') && r350.condition.excludedInitiatorDomains.includes('twitter.com'), 'Rule 350 must exclude x.com and twitter.com');
+    assert(!r350.condition.resourceTypes.includes('image'), 'Rule 350 must not block image resources');
+
+    const r351 = rules.find(x => x.id === 351);
+    assert(r351 && r351.condition.requestDomains.includes('vt.tiktok.com') && r351.condition.requestDomains.includes('s.shopee.vn'), 'Rule 351 must block vt.tiktok.com and s.shopee.vn');
+    assert(r351.condition.resourceTypes.includes('main_frame') && r351.condition.resourceTypes.includes('sub_frame'), 'Rule 351 must block main_frame and sub_frame');
+    assert(r351.condition.excludedInitiatorDomains.includes('tiktok.com') && r351.condition.excludedInitiatorDomains.includes('shopee.vn'), 'Rule 351 must exclude tiktok.com and shopee.vn');
+    assert(!r351.condition.resourceTypes.includes('image'), 'Rule 351 must not block image resources');
+
+    // 8. build_release.js must strip Chrome-only use_dynamic_url for Firefox
+    const buildSrc = fs.readFileSync(path.join(__dirname, 'build_release.js'), 'utf8');
+    assert(buildSrc.includes('delete cleaned.use_dynamic_url'), 'build_release.js must strip use_dynamic_url for Firefox');
+  });
+
+  await test('6.13 Whitelist Firefox rotate/zoom userscript UI (player-util-bar, player-util-note, #ff-coccoc-video-style)', () => {
+    const sb = createMobileSandbox({ url: 'https://example-video.test/watch', isIframe: false });
+    sb.runInject();
+    sb.runContent();
+
+    const utilBarTag = sb.doc.createElement('player-util-bar');
+    const rotateBtn = sb.doc.createElement('button');
+    rotateBtn.textContent = 'Rotate';
+    utilBarTag.appendChild(rotateBtn);
+    sb.doc.body.appendChild(utilBarTag);
+    assert(sb.doc.body.childNodes.includes(utilBarTag), '<player-util-bar> must never be blocked on appendChild');
+
+    const utilNoteTag = sb.doc.createElement('player-util-note');
+    sb.doc.body.appendChild(utilNoteTag);
+    assert(sb.doc.body.childNodes.includes(utilNoteTag), '<player-util-note> must never be blocked on appendChild');
+
+    const styleEl = sb.doc.createElement('style');
+    styleEl.id = 'ff-coccoc-video-style';
+    sb.doc.head.appendChild(styleEl);
+    assert(sb.doc.head.childNodes.includes(styleEl), '#ff-coccoc-video-style must never be blocked on appendChild');
+
+    const fixedBar = sb.doc.createElement('div');
+    fixedBar.id = 'player-util-bar';
+    fixedBar.setAttribute('style', 'position:fixed;bottom:0;z-index:2147483647');
+    const zoomBtn = sb.doc.createElement('button');
+    zoomBtn.textContent = 'Zoom';
+    fixedBar.appendChild(zoomBtn);
+    sb.doc.body.appendChild(fixedBar);
+    assert(sb.doc.body.childNodes.includes(fixedBar), '#player-util-bar must never be blocked on appendChild');
+
+    const tap1 = sb.dispatchMobileTap(rotateBtn);
+    assert.strictEqual(tap1.touchend.defaultPrevented, false, 'Button inside <player-util-bar> touchend must NOT be prevented');
+    assert.strictEqual(tap1.click.defaultPrevented, false, 'Button inside <player-util-bar> click must NOT be prevented');
+    assert(!utilBarTag._removed, '<player-util-bar> must NEVER be removed');
+
+    const tap2 = sb.dispatchMobileTap(zoomBtn);
+    assert.strictEqual(tap2.touchend.defaultPrevented, false, 'Button inside #player-util-bar touchend must NOT be prevented');
+    assert.strictEqual(tap2.click.defaultPrevented, false, 'Button inside #player-util-bar click must NOT be prevented');
+    assert(!fixedBar._removed, '#player-util-bar must NEVER be removed');
+
+    const contentSrc = fs.readFileSync(path.join(__dirname, 'content.js'), 'utf8');
+    const injectSrc = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
+    const fixedBottomRe = /div\[style\*="position:\s*fixed"\]\[style\*="bottom:\s*0"\][^\n]*:not\(\[id\*="player"\]\)/;
+    assert(fixedBottomRe.test(contentSrc), 'content.js fixed-bottom CSS selectors must include :not([id*="player"])');
+    assert(fixedBottomRe.test(injectSrc), 'inject.js fixed-bottom CSS selectors must include :not([id*="player"])');
   });
 
   console.log('\n======================================================================');

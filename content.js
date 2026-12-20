@@ -145,12 +145,27 @@ function getSafeId(el) {
   return '';
 }
 
+// Whitelisted Firefox video rotate/zoom userscript UI elements
+const USERSCRIPT_WHITELIST_SEL = 'player-util-bar, #player-util-bar, .player-util-bar, player-util-note, #player-util-note, .player-util-note, #ff-coccoc-video-style';
+function isWhitelistedUserscriptUi(el) {
+  if (!el || el.nodeType !== 1) return false;
+  const tag = (el.tagName || '').toLowerCase();
+  if (tag === 'player-util-bar' || tag === 'player-util-note') return true;
+  const id = getSafeId(el);
+  if (id === 'player-util-bar' || id === 'player-util-note' || id === 'ff-coccoc-video-style') return true;
+  try {
+    if (typeof el.closest === 'function' && el.closest(USERSCRIPT_WHITELIST_SEL)) return true;
+  } catch (e) {}
+  return false;
+}
+
 // Protect internal extension UI (target picker, badge, toasts, style tags)
 function isExtensionElement(el) {
   if (!el || el.nodeType !== 1) return false;
   const id = getSafeId(el);
   if (id && (id.startsWith('adblock-max') || id.startsWith('webshield'))) return true;
   if (typeof el.hasAttribute === 'function' && el.hasAttribute('data-ws-internal')) return true;
+  if (isWhitelistedUserscriptUi(el)) return true;
   return false;
 }
 
@@ -517,11 +532,11 @@ function injectAdBlockCSS() {
   iframe[src*="adxcontent"],
   ins[data-zoneid], ins[class*="eas"], #adbd, .overdiv:not([class*="player"] *):not(video),
   .spot, div.spot, [data-clocid], div[data-cl-overlay],
-  div[style*="position: fixed"][style*="bottom: 0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
-  div[style*="position: fixed"][style*="bottom:0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
-  div[style*="position:fixed"][style*="bottom:0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
-  div[style*="bottom: 0px"][style*="position: fixed"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
-  div[style*="bottom: 0"][style*="position: fixed"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
+  div[style*="position: fixed"][style*="bottom: 0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
+  div[style*="position: fixed"][style*="bottom:0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
+  div[style*="position:fixed"][style*="bottom:0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
+  div[style*="bottom: 0px"][style*="position: fixed"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
+  div[style*="bottom: 0"][style*="position: fixed"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
   div:has(> a[href*="acquirecarded"]), div:has(> a[href*="badlandlisp"]), div:has(> a[href*="sc88"]),
   a[href*="acquirecardedsullen.com"], a[href*="badlandlispyippee.com"],
   #vl-top-adx, #vl-native-adx, .banner-preload-container,
@@ -1096,6 +1111,7 @@ if (currentEnabledState) {
     function _cachePlayer(el, val) { _playerCache.set(el, val); return val; }
     function isInsideVideoPlayer(el) {
       if (!el || el === document || el === document.body || el === document.documentElement) return false;
+      if (isWhitelistedUserscriptUi(el)) return _cachePlayer(el, true);
       if (_playerCache.has(el)) return _playerCache.get(el);
       try {
         // Known ad overlays that inject inside player containers must NOT be protected
@@ -2482,7 +2498,7 @@ if (currentEnabledState) {
     function processPendingNodes() {
       batchScheduled = false;
       // Zero overhead during fullscreen movie playback
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) {
         pendingNodes.clear();
         return;
       }

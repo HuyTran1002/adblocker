@@ -195,6 +195,20 @@
     return '';
   }
 
+  // Whitelisted Firefox video rotate/zoom userscript UI elements
+  const USERSCRIPT_WHITELIST_SEL = 'player-util-bar, #player-util-bar, .player-util-bar, player-util-note, #player-util-note, .player-util-note, #ff-coccoc-video-style';
+  function isWhitelistedUserscriptUi(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = (el.tagName || '').toLowerCase();
+    if (tag === 'player-util-bar' || tag === 'player-util-note') return true;
+    const id = getSafeId(el);
+    if (id === 'player-util-bar' || id === 'player-util-note' || id === 'ff-coccoc-video-style') return true;
+    try {
+      if (typeof el.closest === 'function' && el.closest(USERSCRIPT_WHITELIST_SEL)) return true;
+    } catch (e) {}
+    return false;
+  }
+
   // 91porn / 91porna Landing Modal Suppressor
   // Pre-seed localStorage key '__landing_modal_at__' with today's date (YYYY-MM-DD)
   // so the website's own common.js script skips showing #tip_modal and .modal-backdrop
@@ -365,6 +379,13 @@
       set(val) {},
       configurable: false
     });
+    if (!isCurrentPageWhitelisted()) {
+      Object.defineProperty(window, 'canOpenMobilePopup', {
+        value: function () { return false; },
+        writable: false,
+        configurable: false
+      });
+    }
   } catch (e) {}
 
   // Universal VAST & In-Player Video Ad Neutralizer (vlstream, streamvl, adxcontent, embed-vast)
@@ -480,6 +501,7 @@
   if (!isCurrentPageWhitelisted()) try {
     function isSuspectOverlayNode(node) {
       if (!node || node.nodeType !== 1) return false;
+      if (isWhitelistedUserscriptUi(node)) return false;
       if (isYouTube || !isEnabled() || isCurrentPageWhitelisted()) return false;
       const tag = (node.tagName || '').toLowerCase();
       const id = getSafeId(node).toLowerCase();
@@ -754,11 +776,11 @@
       iframe[src*="html.php"], iframe[src*="start_html"], iframe[src*="pause_html"],
       div:has(> iframe[src*="html.php"]), div:has(> .fxPane),
       .video-ad-overlay, .jw-ad-ui, .vjs-ad-loading, .art-ad-container, .ads-overlay-wrapper,
-      div[style*="position: fixed"][style*="bottom: 0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
-      div[style*="position: fixed"][style*="bottom:0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
-      div[style*="position:fixed"][style*="bottom:0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
-      div[style*="bottom: 0px"][style*="position: fixed"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
-      div[style*="bottom: 0"][style*="position: fixed"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links),
+      div[style*="position: fixed"][style*="bottom: 0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
+      div[style*="position: fixed"][style*="bottom:0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
+      div[style*="position:fixed"][style*="bottom:0"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
+      div[style*="bottom: 0px"][style*="position: fixed"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
+      div[style*="bottom: 0"][style*="position: fixed"]:not([class*="player"]):not([class*="header"]):not([class*="nav"]):not(.top-links):not([id*="player"]),
       div:has(> a[href*="acquirecarded"]), div:has(> a[href*="badlandlisp"]), div:has(> a[href*="sc88"]),
       a[href*="acquirecardedsullen.com"], a[href*="badlandlispyippee.com"],
       #pop, #pop1, #pop2, .div_pop, .movv-ad, [class*="bn-container"],
@@ -1778,6 +1800,7 @@
   // Standard 1: Strict Boundary Check
   function isInsideVideoPlayer(el) {
     if (!el || el === document || el === document.body || el === document.documentElement) return false;
+    if (isWhitelistedUserscriptUi(el)) return true;
     try {
       // Known ad overlays that inject inside player containers must NOT be protected
       if (el.closest && el.closest(
@@ -2076,6 +2099,7 @@
     }
 
     function interceptInPlayerOverlayOrIframeAnchor(e, target, label) {
+      if (isWhitelistedUserscriptUi(target)) return 'PROTECTED';
       const explicitOverlay = target.closest && target.closest(IN_PLAYER_AD_OVERLAY_SEL);
       const inPlayerAdOverlay = (explicitOverlay && !(target.closest && target.closest(PROTECTED_CONTROL_SEL)))
         ? explicitOverlay
@@ -2178,7 +2202,7 @@
       lastInteractionTime = Date.now();
       lastInteractionEvent = e;
       if (!isEnabled() || isCurrentPageWhitelisted()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) {
         // In fullscreen: allow all player controls and play/pause immediately,
         // but STILL intercept external ad links and clickjack overlays!
         let hasAdAnchor = false;
@@ -2330,7 +2354,7 @@
     // Strictly ignores images, thumbnails, links, forms, buttons, and player controls.
     window.addEventListener('touchend', (e) => {
       if (isScrollingTouch || !e.isTrusted || !isEnabled() || isCurrentPageWhitelisted()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) return;
       if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
       const target = e.target;
       if (!target || target.nodeType !== 1 || target.tagName !== 'DIV') return;
@@ -2363,7 +2387,7 @@
       if (isScrollingTouch) return;
       if (!e.isTrusted) return;
       if (!isEnabled() || isCurrentPageWhitelisted()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) return;
       if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
 
       const target = e.target;
@@ -4323,7 +4347,7 @@
 
     function cleanOverlays() {
       if (!isEnabled()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) return;
       try {
         const dialogs = document.querySelectorAll('dialog, [class*="adblock"], [id*="adblock"], [class*="anti-ad"], [id*="anti-ad"], [class*="backdrop"]');
         dialogs.forEach(el => {

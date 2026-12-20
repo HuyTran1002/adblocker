@@ -2712,5 +2712,83 @@
         "other"
       ]
     }
+  },
+  {
+    "id": 350,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "requestDomains": [
+        "t.co"
+      ],
+      "excludedInitiatorDomains": [
+        "twitter.com",
+        "x.com",
+        "mobile.twitter.com",
+        "mobile.x.com",
+        "t.co",
+        "google.com",
+        "google.com.vn",
+        "facebook.com",
+        "m.facebook.com",
+        "youtube.com",
+        "m.youtube.com",
+        "reddit.com",
+        "discord.com",
+        "t.me",
+        "telegram.org",
+        "github.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    }
+  },
+  {
+    "id": 351,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "requestDomains": [
+        "vt.tiktok.com",
+        "vm.tiktok.com",
+        "s.shopee.vn",
+        "shope.ee",
+        "shp.ee",
+        "s.lazada.vn",
+        "c.lazada.vn",
+        "go.isclix.com",
+        "fast.accesstrade.com.vn"
+      ],
+      "excludedInitiatorDomains": [
+        "tiktok.com",
+        "www.tiktok.com",
+        "m.tiktok.com",
+        "shopee.vn",
+        "www.shopee.vn",
+        "lazada.vn",
+        "www.lazada.vn",
+        "google.com",
+        "google.com.vn",
+        "facebook.com",
+        "m.facebook.com",
+        "youtube.com",
+        "m.youtube.com",
+        "zalo.me",
+        "t.me",
+        "telegram.org",
+        "reddit.com",
+        "discord.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    }
   }
 ]

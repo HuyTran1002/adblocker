@@ -33,6 +33,13 @@ function buildPackage(platform) {
         strict_min_version: '115.0'
       }
     };
+    if (Array.isArray(manifest.web_accessible_resources)) {
+      manifest.web_accessible_resources = manifest.web_accessible_resources.map(entry => {
+        const cleaned = Object.assign({}, entry);
+        delete cleaned.use_dynamic_url;
+        return cleaned;
+      });
+    }
   }
 
   fs.writeFileSync(path.join(tmpDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
