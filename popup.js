@@ -2,7 +2,7 @@
 if (typeof chrome === "undefined" || !chrome.storage) {
   window.chrome = {
     runtime: {
-      getManifest: () => ({ version: "5.3.3" }),
+      getManifest: () => ({ version: "5.3.4" }),
       sendMessage: (msg, cb) => { if (cb) cb({ success: true }); }
     },
     storage: {
@@ -13,12 +13,12 @@ if (typeof chrome === "undefined" || !chrome.storage) {
             blockedCount: 142,
             lastFiltersUpdateTimestamp: Date.now() - 300000,
             onlineFilterStats: {
-              staticDnrRules: 117,
+              staticDnrRules: 140,
               appliedAdDomains: 50046,
               appliedDnrRules: 1007,
               appliedCosmetics: 225,
               appliedRegionalRules: 23907,
-              totalAppliedRules: 74295
+              totalAppliedRules: 74318
             }
           });
         },
@@ -573,7 +573,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // 1. Static Core Rules (rules.json)
     const staticCountEl = document.getElementById("rules-static-count");
     if (staticCountEl) {
-      const staticCount = (stats && stats.staticDnrRules) ? stats.staticDnrRules : 117;
+      const staticCount = Math.max(140, (stats && stats.staticDnrRules) ? stats.staticDnrRules : 140);
       staticCountEl.textContent = `${staticCount.toLocaleString()} quy tắc cốt lõi`;
     }
 
@@ -1007,7 +1007,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function getReportData() {
       const manifest = chrome.runtime.getManifest();
-      const version = manifest.version || "5.3.3";
+      const version = manifest.version || "5.3.4";
       const issueType = reportIssueType ? reportIssueType.value : "Quảng cáo lọt lưới";
       const userDesc = reportDescInput ? reportDescInput.value.trim() : "";
       const now = new Date().toLocaleString("vi-VN");

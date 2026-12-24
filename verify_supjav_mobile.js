@@ -1838,6 +1838,58 @@ async function run() {
     assert(fixedBottomRe.test(injectSrc), 'inject.js fixed-bottom CSS selectors must include :not([id*="player"])');
   });
 
+  await test('6.14 qmhsex.men embed Adcash aclib/loadvid popunder & playAdScript click trigger blocked', () => {
+    const sb = createMobileSandbox({ url: 'https://qmhsex.men/embed/abc123', isIframe: true });
+    sb.runInject();
+
+    // 1. window.aclib must be frozen with no-op runPop
+    let opened = false;
+    assert(sb.win.aclib && typeof sb.win.aclib.runPop === 'function', 'window.aclib stub must exist');
+    try { sb.win.aclib = { runPop: () => { opened = true; } }; } catch (e) {}
+    sb.win.aclib.runPop({ zoneId: '10355322' });
+    assert.strictEqual(opened, false, 'window.aclib must not be overwritable');
+
+    // 2. Script tags for acscdn.com/script/aclib.js, cdn.loadvid.com/video-cdn.js, and inline aclib.runPop must be dropped
+    const aclibScript = sb.doc.createElement('script');
+    aclibScript.id = 'aclib';
+    aclibScript.src = 'https://acscdn.com/script/aclib.js';
+    sb.doc.head.appendChild(aclibScript);
+    assert(!(sb.doc.head.childNodes || sb.doc.head.children || []).includes(aclibScript), 'acscdn aclib script must be dropped');
+
+    const loadvidScript = sb.doc.createElement('script');
+    loadvidScript.src = 'https://cdn.loadvid.com/video-cdn.js';
+    sb.doc.body.appendChild(loadvidScript);
+    assert(!(sb.doc.body.childNodes || sb.doc.body.children || []).includes(loadvidScript), 'cdn.loadvid.com script must be dropped');
+
+    const inlinePop = sb.doc.createElement('script');
+    inlinePop.text = "aclib.runPop({zoneId: '10355322'});";
+    sb.doc.body.appendChild(inlinePop);
+    assert(!(sb.doc.body.childNodes || sb.doc.body.children || []).includes(inlinePop), 'inline aclib.runPop script must be dropped');
+
+    // 3. .artplayer-app click listener calling executeAdScript(playAdScript) must be dropped while benign listener still runs
+    const playerEl = sb.doc.createElement('div');
+    playerEl.className = 'artplayer-app';
+    sb.doc.body.appendChild(playerEl);
+    let adTriggerRan = false;
+    let benignRan = false;
+    playerEl.addEventListener('click', function () {
+      adTriggerRan = true;
+      executeAdScript(playAdScript);
+    }, true);
+    playerEl.addEventListener('click', function () {
+      benignRan = true;
+    }, false);
+    playerEl.dispatchEvent({ type: 'click', isTrusted: true, target: playerEl });
+    assert.strictEqual(adTriggerRan, false, 'executeAdScript(playAdScript) listener must be dropped');
+    assert.strictEqual(benignRan, true, 'benign player click listener must still run');
+
+    // 4. DNR Rule 352 must block acscdn.com and cdn.loadvid.com without blocking image/media
+    const rules = JSON.parse(fs.readFileSync(path.join(__dirname, 'rules.json'), 'utf8'));
+    const r352 = rules.find(x => x.id === 352);
+    assert(r352 && r352.condition.requestDomains.includes('acscdn.com') && r352.condition.requestDomains.includes('cdn.loadvid.com'), 'Rule 352 must block acscdn.com and cdn.loadvid.com');
+    assert(!r352.condition.resourceTypes.includes('image') && !r352.condition.resourceTypes.includes('media'), 'Rule 352 must not block image or media resources');
+  });
+
   console.log('\n======================================================================');
   console.log(`🎉 SUPJAV MOBILE QA RESULT: ${passed} PASSED, ${failed} FAILED`);
   console.log('======================================================================');

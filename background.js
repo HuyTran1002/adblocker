@@ -329,12 +329,12 @@ async function updateOnlineFilters() {
     const appliedRegionalRules = domainCosmeticsCount + (counts.abpvn || 1076);
 
     const stats = {
-      staticDnrRules: 117,
+      staticDnrRules: 140,
       appliedAdDomains: appliedAdDomains,
       appliedDnrRules: appliedDnrRules,
       appliedCosmetics: appliedCosmetics,
       appliedRegionalRules: appliedRegionalRules,
-      totalAppliedRules: 117 + appliedAdDomains + appliedCosmetics + appliedRegionalRules,
+      totalAppliedRules: 140 + appliedAdDomains + appliedCosmetics + appliedRegionalRules,
       lastUpdated: Date.now()
     };
 
@@ -442,15 +442,21 @@ chrome.runtime.onInstalled.addListener(() => {
     if (res.onlineFilterStats === undefined) {
       chrome.storage.local.set({
         onlineFilterStats: {
-          staticDnrRules: 117,
+          staticDnrRules: 140,
           appliedAdDomains: 50046,
           appliedDnrRules: 1007,
           appliedCosmetics: 225,
           appliedRegionalRules: 23907,
-          totalAppliedRules: 74295,
+          totalAppliedRules: 74318,
           lastUpdated: Date.now()
         }
       });
+    } else if (res.onlineFilterStats && (res.onlineFilterStats.staticDnrRules || 0) < 140) {
+      const updatedStats = Object.assign({}, res.onlineFilterStats, {
+        staticDnrRules: 140,
+        totalAppliedRules: 140 + (res.onlineFilterStats.appliedAdDomains || 0) + (res.onlineFilterStats.appliedCosmetics || 0) + (res.onlineFilterStats.appliedRegionalRules || 0)
+      });
+      chrome.storage.local.set({ onlineFilterStats: updatedStats });
     }
     sessionStartTime = Date.now();
     chrome.storage.local.set({ sessionStartTime: sessionStartTime });

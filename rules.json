@@ -2790,5 +2790,25 @@
         "sub_frame"
       ]
     }
+  },
+  {
+    "id": 352,
+    "priority": 150,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "requestDomains": [
+        "acscdn.com",
+        "cdn.loadvid.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
+    }
   }
 ]

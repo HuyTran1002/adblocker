@@ -16,7 +16,7 @@
         }
       }
     }
-  } catch (e) {}
+  } catch (e) { }
 
   // Prevent duplicate execution if injected via multiple paths (world: "MAIN" or fallback script tag)
   // On YouTube, never attach any custom property to `window` so Object.keys(window) / getOwnPropertyNames(window) stays 100% clean.
@@ -28,10 +28,10 @@
         document.documentElement.setAttribute('data-webshield-main', '1');
       } else {
         document.addEventListener('DOMContentLoaded', () => {
-          try { if (document.documentElement) document.documentElement.setAttribute('data-webshield-main', '1'); } catch (e) {}
+          try { if (document.documentElement) document.documentElement.setAttribute('data-webshield-main', '1'); } catch (e) { }
         }, { once: true });
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // Developed by HuyTran1002
     console.log('[Anti Pop-Under] Injected Script (Main World) loaded successfully! (Developed by HuyTran1002)');
@@ -70,12 +70,12 @@
     if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('__webshield_enabled__') === 'false') {
       extensionEnabled = false;
     }
-  } catch (e) {}
+  } catch (e) { }
   try {
     if (document.documentElement && document.documentElement.getAttribute('data-anti-popunder-enabled') === 'false') {
       extensionEnabled = false;
     }
-  } catch (e) {}
+  } catch (e) { }
   let contentScriptReady = false;
   const pendingReports = [];
   let lastInteractionTime = 0;
@@ -103,7 +103,7 @@
         if (window.self !== window.top && document.referrer) {
           refHost = new URL(document.referrer).hostname.toLowerCase();
         }
-      } catch (e) {}
+      } catch (e) { }
 
       if (whitelistedDomains.some(domain => typeof domain === 'string' && (
         host === domain || host.endsWith('.' + domain) ||
@@ -153,7 +153,7 @@
             if (window.self !== window.top && document.referrer) {
               refHost = new URL(document.referrer).hostname.toLowerCase();
             }
-          } catch (e) {}
+          } catch (e) { }
 
           const disabledList = JSON.parse(rawDisabled);
           if (Array.isArray(disabledList) && disabledList.some(d => typeof d === 'string' && (
@@ -165,7 +165,7 @@
           }
         }
       }
-    } catch (e) {}
+    } catch (e) { }
     return extensionEnabled;
   }
 
@@ -191,7 +191,7 @@
         const attr = el.getAttribute('id');
         if (typeof attr === 'string') return attr;
       }
-    } catch (e) {}
+    } catch (e) { }
     return '';
   }
 
@@ -205,7 +205,7 @@
     if (id === 'player-util-bar' || id === 'player-util-note' || id === 'ff-coccoc-video-style') return true;
     try {
       if (typeof el.closest === 'function' && el.closest(USERSCRIPT_WHITELIST_SEL)) return true;
-    } catch (e) {}
+    } catch (e) { }
     return false;
   }
 
@@ -223,7 +223,7 @@
       localStorage.setItem('lastPopunderTime', String(Date.now() + 365 * 86400000));
       localStorage.setItem('xnPopSeen', '9999');
     }
-  } catch (e) {}
+  } catch (e) { }
 
   // Universal KVS / Flowplayer / xnPlayer Ad & Popunder Sanitizer
   // Kernel Video Sharing (KVS) is the core engine behind thousands of adult & streaming tube sites.
@@ -251,7 +251,7 @@
         conf.protect_block = '';
         conf.protect_block_html = '';
         conf.protect_block_html_after = '0';
-      } catch (e) {}
+      } catch (e) { }
       return conf;
     }
 
@@ -265,7 +265,7 @@
           },
           configurable: true
         });
-      } catch (e) {}
+      } catch (e) { }
     }
     wrapGlobalConfigObject('xnConf');
     wrapGlobalConfigObject('flashvars');
@@ -282,7 +282,7 @@
               if (conf) sanitizeKvsConfig(conf);
               return fn.call(this, id, swf, w, h, conf, ...args);
             };
-            try { Object.assign(_orig, fn); } catch (e) {}
+            try { Object.assign(_orig, fn); } catch (e) { }
           } else {
             _orig = fn;
           }
@@ -305,14 +305,14 @@
             });
             return fn.apply(this, args);
           };
-          try { Object.assign(_origFlowplayer, fn); } catch (e) {}
+          try { Object.assign(_origFlowplayer, fn); } catch (e) { }
         } else {
           _origFlowplayer = fn;
         }
       },
       configurable: true
     });
-  } catch (e) {}
+  } catch (e) { }
 
   // Universal Clickjacking & Malicious Window-Capture Interceptor
   // Sites like xnhau.pub register window.addEventListener('click'/'mousedown', webGate, true)
@@ -320,16 +320,17 @@
   // We inspect listeners attached to window/document/elements for known ad-hijacking patterns and neutralize them.
   try {
     const origAddEventListener = EventTarget.prototype.addEventListener;
-    EventTarget.prototype.addEventListener = function(type, listener, options) {
+    EventTarget.prototype.addEventListener = function (type, listener, options) {
       if ((type === 'click' || type === 'mousedown' || type === 'mouseup' || type === 'pointerdown' || type === 'pointerup' || type === 'touchstart' || type === 'touchend' || type === 'blur') && listener && isEnabled() && !isCurrentPageWhitelisted()) {
         const targetFn = typeof listener === 'function' ? listener : (listener && typeof listener.handleEvent === 'function' ? listener.handleEvent : null);
         if (targetFn) {
           let fnStr = '';
-          try { fnStr = Function.prototype.toString.call(targetFn); } catch(e) {}
+          try { fnStr = Function.prototype.toString.call(targetFn); } catch (e) { }
           if (fnStr && (
             /lastPopunder|openUntil|playTap|adLink|__PPU_|TAG_ZONE|TAG_SRC|snvbchm|acquirecarded|badlandlisp/i.test(fnStr) ||
             /skipPopOnRightButtonClick|clicksSinceSessionStart|clicksSinceLastPpu|iOSChromeSwapPopunder|desktopPopunderEverywhere/i.test(fnStr) ||
             /canOpenMobilePopup|mobilePopupTarget|mobilePopupTime|mobileLinks/i.test(fnStr) ||
+            /executeAdScript\s*\(\s*playAdScript/i.test(fnStr) ||
             ((this === document || this === window) && (type === 'click' || type === 'touchend') && /window\.open\s*\(/.test(fnStr) && /_blank/i.test(fnStr) && /localStorage\.(?:getItem|setItem)/i.test(fnStr)) ||
             /\.gn\.forEach\s*\(\s*function/i.test(fnStr) ||
             (/stopAll\.call|stopImmediatePropagation/i.test(fnStr) && /MouseEvent/i.test(fnStr) && /is-ad-visible/i.test(fnStr)) ||
@@ -352,7 +353,7 @@
       }
       return origAddEventListener.apply(this, arguments);
     };
-  } catch (e) {}
+  } catch (e) { }
 
   // Universal Popunder Config Neutralizer (pu.js / POPUP_CONFIG)
   // Ubiquitous pop-under library on streaming sites creates an invisible full-screen z-index 99999999
@@ -369,14 +370,14 @@
         // Silently discard attempts by page scripts to configure popup ads
         try {
           reportBlocked('popup-config', 'Vô hiệu hóa cấu hình cửa sổ bật lên (POPUP_CONFIG)', 1);
-        } catch (e) {}
+        } catch (e) { }
       },
       configurable: false
     });
     // Neutralize initPopup function if declared globally
     Object.defineProperty(window, 'initPopup', {
-      get() { return function() {}; },
-      set(val) {},
+      get() { return function () { }; },
+      set(val) { },
       configurable: false
     });
     if (!isCurrentPageWhitelisted()) {
@@ -385,8 +386,25 @@
         writable: false,
         configurable: false
       });
+      const noopAclib = Object.freeze({
+        runPop: function () { },
+        runAutoTag: function () { },
+        runBanner: function () { },
+        runInterstitial: function () { },
+        runInPagePush: function () { },
+        runSlider: function () { },
+        runVideo: function () { },
+        runNative: function () { }
+      });
+      Object.defineProperty(window, 'aclib', {
+        get() { return noopAclib; },
+        set() {
+          try { reportBlocked('adcash-aclib', 'Chặn Adcash aclib popunder (aclib.runPop)', 1); } catch (e) { }
+        },
+        configurable: false
+      });
     }
-  } catch (e) {}
+  } catch (e) { }
 
   // Universal VAST & In-Player Video Ad Neutralizer (vlstream, streamvl, adxcontent, embed-vast)
   // When ad networks (like adxcontent.com) are blocked by DNR, streaming player scripts like
@@ -404,12 +422,12 @@
             reportedVast = true;
             try {
               reportBlocked('inplayer-vast-ad', 'Chặn quảng cáo video đầu phát (VAST Ads)', 2);
-            } catch (e) {}
+            } catch (e) { }
           }
           return emptyVastSchedule;
         };
       },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
     let reportedBanner = false;
@@ -420,11 +438,11 @@
             reportedBanner = true;
             try {
               reportBlocked('inplayer-banner-ad', 'Chặn banner quảng cáo đè trên trình phát', 1);
-            } catch (e) {}
+            } catch (e) { }
           }
         };
       },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
     let _internalSchedule = emptyVastSchedule;
@@ -441,37 +459,37 @@
     });
     Object.defineProperty(window, 'show_adx', {
       get() { return 0; },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
     Object.defineProperty(window, 'COUNT_VAST', {
       get() { return 0; },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
     Object.defineProperty(window, 'tvcBannerClosed', {
       get() { return true; },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
     Object.defineProperty(window, 'bannerAdxAllowed', {
       get() { return function () { return false; }; },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
     // Neutralize TVC pre-roll preroll ad flag on movie sites (hotphimvn.store, mflix.store, etc.)
     // Forces build_jwplayer to immediately call build_player_after_ads() and bypass #tvc-iframe
     Object.defineProperty(window, 'on_tvc', {
       get() { return 0; },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
     if (window.location && typeof window.location.pathname === 'string' && window.location.pathname.includes('/ajax/tvc')) {
       try {
         window.parent.postMessage('tvc:done', '*');
-      } catch (e) {}
+      } catch (e) { }
     }
-  } catch (e) {}
+  } catch (e) { }
 
   // Universal Adsterra & Social Bar Engine Neutralizer
   // Preemptively neutralizes Adsterra Social Bar / In-Page Push / Interstitial scripts that create [id^="atContainer-"]
@@ -485,16 +503,16 @@
     let _atOptions = {};
     Object.defineProperty(window, 'atOptions', {
       get() { return _atOptions; },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
     let _atAsyncOptions = [];
     Object.defineProperty(window, 'atAsyncOptions', {
       get() { return _atAsyncOptions; },
-      set(val) {},
+      set(val) { },
       configurable: true
     });
-  } catch (e) {}
+  } catch (e) { }
 
   // Universal Transparent Clickjack & Floating Ad Overlay Interceptor (Pre-DOM Drop Hook)
   // Preemptively catches and drops ad containers from known malicious ad networks
@@ -509,33 +527,33 @@
 
       // 1. Intercept Adsterra Social Bar containers, ExoClick splash ads, Clickadu OnClick/Mobile Spot & floating ad boxes immediately
       if (id.startsWith('atcontainer') || id.includes('atcontainer') || className.includes('atcontainer') ||
-          className.includes('adsbyexoclick') || id.includes('exoclick') || id.includes('splash') ||
-          id.includes('clb-spot') || id.startsWith('__clb') || className.includes('clb-spot') || className.startsWith('__cld-') ||
-          className.includes('fxpane') || id.includes('fxstartpane') || className.includes('fxfallback') ||
-          id === 'pop' || id === 'pop1' || id === 'pop2' ||
-          className.includes('div_pop') || className.includes('bn-container') ||
-          (node.hasAttribute && (node.hasAttribute('data-cl-overlay') || node.hasAttribute('data-cl-spot') || node.hasAttribute('data-clocid') || node.hasAttribute('data-admpid'))) ||
-          (node.getAttribute && (node.getAttribute('data-zoneid') || node.getAttribute('data-ad-id') || node.getAttribute('data-cl-spot') || node.getAttribute('data-clocid')))) {
+        className.includes('adsbyexoclick') || id.includes('exoclick') || id.includes('splash') ||
+        id.includes('clb-spot') || id.startsWith('__clb') || className.includes('clb-spot') || className.startsWith('__cld-') ||
+        className.includes('fxpane') || id.includes('fxstartpane') || className.includes('fxfallback') ||
+        id === 'pop' || id === 'pop1' || id === 'pop2' ||
+        className.includes('div_pop') || className.includes('bn-container') ||
+        (node.hasAttribute && (node.hasAttribute('data-cl-overlay') || node.hasAttribute('data-cl-spot') || node.hasAttribute('data-clocid') || node.hasAttribute('data-admpid'))) ||
+        (node.getAttribute && (node.getAttribute('data-zoneid') || node.getAttribute('data-ad-id') || node.getAttribute('data-cl-spot') || node.getAttribute('data-clocid')))) {
         return true;
       }
 
       // 1a. Intercept inline-styled transparent clickjack divs (FC2Stream/JAPopAV/Streamtape) & full-screen _blank anchor overlays
       const styleAttr = (node.getAttribute && node.getAttribute('style') || '').toLowerCase().replace(/\s+/g, '');
       if (tag === 'div' && styleAttr && (
-          styleAttr.includes('z-index:300000') ||
-          ((styleAttr.includes('z-index:2147483647') || styleAttr.includes('z-index:99999999')) &&
-           (styleAttr.includes('opacity:0.01') || /opacity:0(?:\.0+)?(?:;|$)/.test(styleAttr) || styleAttr.includes('background:transparent')))
+        styleAttr.includes('z-index:300000') ||
+        ((styleAttr.includes('z-index:2147483647') || styleAttr.includes('z-index:99999999')) &&
+          (styleAttr.includes('opacity:0.01') || /opacity:0(?:\.0+)?(?:;|$)/.test(styleAttr) || styleAttr.includes('background:transparent')))
       )) {
         return true;
       }
       if (tag === 'a' && node.getAttribute && node.getAttribute('target') === '_blank' && styleAttr &&
-          styleAttr.includes('position:fixed') && (styleAttr.includes('inset:0') || (styleAttr.includes('width:100') && styleAttr.includes('height:100')))) {
+        styleAttr.includes('position:fixed') && (styleAttr.includes('inset:0') || (styleAttr.includes('width:100') && styleAttr.includes('height:100')))) {
         return true;
       }
 
       // 1b. Intercept dynamically appended ad <script> tags (Clickadu JSONP /get/{zoneId}?id={zoneId}, WPAdMngr, PopAds, AdSpyglass, Streamtape/Tapepops)
       if (tag === 'script') {
-        if (node._wsClickaduScript || node._wsBlockedAdScript) return true;
+        if (id === 'aclib' || node._wsClickaduScript || node._wsBlockedAdScript) return true;
         const sSrc = (node.src || (node.getAttribute && node.getAttribute('src')) || '').toLowerCase();
         if (sSrc) {
           let isAdSpyglassRandom = /\/[0-9a-z]{2}\/[0-9a-f]{32}\.js(?:\?|$)/i.test(sSrc);
@@ -544,18 +562,18 @@
               const u = new URL(sSrc, window.location.href);
               const curHost = (window.location && window.location.hostname || '').toLowerCase();
               if ((!curHost || u.hostname.toLowerCase() !== curHost) &&
-                  /^\/(?=[0-9a-z]{5,8}\.js(?:\?|$))(?=.*\d)(?=.*[a-z])[0-9a-z]{5,8}\.js/i.test(u.pathname)) {
+                /^\/(?=[0-9a-z]{5,8}\.js(?:\?|$))(?=.*\d)(?=.*[a-z])[0-9a-z]{5,8}\.js/i.test(u.pathname)) {
                 isAdSpyglassRandom = true;
               }
-            } catch (err) {}
+            } catch (err) { }
           }
           if (isAdSpyglassRandom || /\/get\/\d+\?id=\d+/i.test(sSrc) || /\/on\.js(?:\?|$)/i.test(sSrc) || /:8005\/(?:sc|d|cc)\/\d+/i.test(sSrc) ||
-              /wpadmngr|wpshsdk|wpushsdk|nawpush|ntvpwpush|tubecup|metricswpsh|capndr|korlumo|zog\.link|realsrv|exosrv|magsrv|popads|popcash|astronautlividlyreformer|src\/jpm\.js|src\/jph\.js|tapepops|watchadsontape|advertape|advtpe|tpead\.net|advertisertape|tapeadvertisement|gettapeads|tapeadsenjoyer|tapelovesads|highrevenuecpm|facesnotebook|fc2ppv\.buzz|0i0i0i0|popunder1000|adspyglass|shoukigaigo|onclkds|adcash|mavrtracktor|qiq15od\.com|82gd88v\.com|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com|excavatenearbywand\.com/i.test(sSrc)) {
+            /wpadmngr|wpshsdk|wpushsdk|nawpush|ntvpwpush|tubecup|metricswpsh|capndr|korlumo|zog\.link|realsrv|exosrv|magsrv|popads|popcash|astronautlividlyreformer|src\/jpm\.js|src\/jph\.js|tapepops|watchadsontape|advertape|advtpe|tpead\.net|advertisertape|tapeadvertisement|gettapeads|tapeadsenjoyer|tapelovesads|highrevenuecpm|facesnotebook|fc2ppv\.buzz|0i0i0i0|popunder1000|adspyglass|shoukigaigo|onclkds|adcash|mavrtracktor|qiq15od\.com|82gd88v\.com|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com|excavatenearbywand\.com|acscdn\.com|cdn\.loadvid\.com|\/aclib\.js/i.test(sSrc)) {
             return true;
           }
         } else {
-          const inlineTxt = node.textContent || '';
-          if (inlineTxt && (/canOpenMobilePopup|mobilePopupTarget|mobilePopupTime/i.test(inlineTxt) || /"1\.1\.\d+-st"/.test(inlineTxt))) {
+          const inlineTxt = node.textContent || node.text || '';
+          if (inlineTxt && (/canOpenMobilePopup|mobilePopupTarget|mobilePopupTime|aclib\.runPop|aclib\.runAutoTag|acscdn\.com\/script\/aclib\.js/i.test(inlineTxt) || /"1\.1\.\d+-st"/.test(inlineTxt))) {
             return true;
           }
         }
@@ -582,7 +600,7 @@
           } else if (typeof node.onload === 'function') {
             node.onload({ type: 'load', target: node });
           }
-        } catch (e) {}
+        } catch (e) { }
       }, 0);
     }
 
@@ -597,16 +615,16 @@
           const val = node.getAttribute ? (node.getAttribute(attr) || '') : '';
           const m = val.match(/^\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/);
           if (m && m[1] && typeof window !== 'undefined') {
-            const noop = function() {};
+            const noop = function () { };
             try {
-              Object.defineProperty(window, m[1], { get: () => noop, set: () => {}, configurable: true });
+              Object.defineProperty(window, m[1], { get: () => noop, set: () => { }, configurable: true });
             } catch (e) {
-              try { window[m[1]] = noop; } catch (err) {}
+              try { window[m[1]] = noop; } catch (err) { }
             }
           }
           if (node.removeAttribute) node.removeAttribute(attr);
           node[attr] = null;
-        } catch (e) {}
+        } catch (e) { }
       });
       return true;
     }
@@ -616,13 +634,13 @@
       try {
         node.style.display = 'none';
         node.style.pointerEvents = 'none';
-      } catch (e) {}
+      } catch (e) { }
       if (disarmClickaduScriptCallbacks(node)) return; // Never fire synthetic load on Clickadu scripts!
       notifyBlockedScriptComplete(node);
     }
 
     const origAppendChild = Node.prototype.appendChild;
-    Node.prototype.appendChild = function(child) {
+    Node.prototype.appendChild = function (child) {
       if (child && isSuspectOverlayNode(child)) {
         suppressSuspectNode(child, 'appending');
         return child; // Silently drop: never attach to DOM
@@ -631,7 +649,7 @@
     };
 
     const origInsertBefore = Node.prototype.insertBefore;
-    Node.prototype.insertBefore = function(newNode, referenceNode) {
+    Node.prototype.insertBefore = function (newNode, referenceNode) {
       if (newNode && isSuspectOverlayNode(newNode)) {
         suppressSuspectNode(newNode, 'inserting');
         return newNode; // Silently drop: never attach to DOM
@@ -647,7 +665,7 @@
         if (err && (err.name === 'NotFoundError' || err.code === 8)) {
           try {
             return origAppendChild.call(this, newNode);
-          } catch(e) {}
+          } catch (e) { }
         }
         throw err;
       }
@@ -655,7 +673,7 @@
 
     const origAppend = Element.prototype.append;
     if (origAppend) {
-      Element.prototype.append = function(...nodes) {
+      Element.prototype.append = function (...nodes) {
         const safeNodes = nodes.filter(n => {
           if (n && n.nodeType === 1 && isSuspectOverlayNode(n)) {
             suppressSuspectNode(n, 'appending via Element.append');
@@ -681,7 +699,7 @@
 
     const origInsertAdjacentHTML = Element.prototype.insertAdjacentHTML;
     if (origInsertAdjacentHTML) {
-      Element.prototype.insertAdjacentHTML = function(position, text) {
+      Element.prototype.insertAdjacentHTML = function (position, text) {
         if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && isMicroClickjackTileHtml(text)) {
           console.log('[Anti Pop-Under] Blocked insertAdjacentHTML micro clickjack tile');
           return;
@@ -692,7 +710,7 @@
 
     const origDocProtoWrite = (typeof Document !== 'undefined' && Document.prototype) ? Document.prototype.write : null;
     if (origDocProtoWrite) {
-      Document.prototype.write = function(...args) {
+      Document.prototype.write = function (...args) {
         if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && args.length === 1 && isMicroClickjackTileHtml(args[0])) {
           console.log('[Anti Pop-Under] Blocked document.write micro clickjack tile');
           return;
@@ -701,7 +719,7 @@
       };
     } else if (typeof document !== 'undefined' && typeof document.write === 'function') {
       const origDocWrite = document.write;
-      document.write = function(...args) {
+      document.write = function (...args) {
         if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && args.length === 1 && isMicroClickjackTileHtml(args[0])) {
           console.log('[Anti Pop-Under] Blocked document.write micro clickjack tile');
           return;
@@ -713,18 +731,18 @@
     // Neutralize ad-loader WebSockets (e.g. :20095/5262 -> new Function payload)
     if (typeof window.WebSocket === 'function') {
       const OrigWebSocket = window.WebSocket;
-      window.WebSocket = function(url, protocols) {
+      window.WebSocket = function (url, protocols) {
         const urlStr = (typeof URL !== 'undefined' && url instanceof URL) ? url.href : String(url || '');
         if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted() && urlStr &&
-            /:20095\/|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com/i.test(urlStr)) {
+          /:20095\/|0v3xzl6\.com|1ut8hmb\.com|u5ztyuu\.com/i.test(urlStr)) {
           console.log('[Anti Pop-Under] Blocked ad WebSocket:', urlStr);
           return {
             url: urlStr,
             readyState: 3,
-            close() {},
-            send() {},
-            addEventListener() {},
-            removeEventListener() {},
+            close() { },
+            send() { },
+            addEventListener() { },
+            removeEventListener() { },
             dispatchEvent() { return false; }
           };
         }
@@ -736,7 +754,7 @@
       window.WebSocket.CLOSING = OrigWebSocket.CLOSING;
       window.WebSocket.CLOSED = OrigWebSocket.CLOSED;
     }
-  } catch (e) {}
+  } catch (e) { }
 
   // Zero-Latency CSS Overlay Killer
   if (!isYouTube && isEnabled() && !isCurrentPageWhitelisted()) {
@@ -838,17 +856,17 @@
           (document.head || document.documentElement).appendChild(overlayKillerStyle);
         }, { once: true });
       }
-    } catch(e) {}
+    } catch (e) { }
 
     // Vô hiệu hóa hàm tạo banner/popunder WebAssembly trên xnhau (snvbchm)
     try {
-      let _snvbchm = function() {};
+      let _snvbchm = function () { };
       Object.defineProperty(window, 'snvbchm', {
         get() { return _snvbchm; },
         set(val) { /* no-op */ },
         configurable: true
       });
-    } catch(e) {}
+    } catch (e) { }
   }
 
 
@@ -868,7 +886,7 @@
       if (/\/watch|\/embed|\/player|\/play|\/stream|\/hls|\/video|\/v\/|\/t\/|\/e\/|\/d\//.test(path)) return true;
       // Has a video element already (very likely a player frame)
       if (document.querySelector('video, #video_player, .jwplayer, .video-js, .artplayer, .dplayer, .plyr')) return true;
-    } catch (e) {}
+    } catch (e) { }
     return false;
   })();
 
@@ -903,7 +921,7 @@
       if (typeof res.on_tvc !== 'undefined') {
         res.on_tvc = 0;
       }
-    } catch (e) {}
+    } catch (e) { }
     return res;
   }
 
@@ -913,7 +931,7 @@
       const res = origJsonParse.apply(this, arguments);
       return sanitizeBootstrapPayload(res);
     };
-  } catch (e) {}
+  } catch (e) { }
 
   try {
     const origResponseJson = Response.prototype.json;
@@ -921,7 +939,7 @@
       const res = await origResponseJson.apply(this, arguments);
       return sanitizeBootstrapPayload(res);
     };
-  } catch (e) {}
+  } catch (e) { }
 
   try {
     sessionStorage.removeItem('stream-guard:devtools-session-lock:v1');
@@ -932,7 +950,7 @@
       }
       return origSessionSetItem.apply(this, arguments);
     };
-  } catch (e) {}
+  } catch (e) { }
 
   // --- UNIVERSAL JWPLAYER PRE-ROLL / VAST AD ELIMINATOR ---
   (function hookJwPlayer() {
@@ -944,7 +962,7 @@
         if (opts.arrPreroll) opts.arrPreroll = '';
         if (opts.preroll) delete opts.preroll;
         if (typeof opts.skip_ads !== 'undefined') opts.skip_ads = 1;
-      } catch (e) {}
+      } catch (e) { }
       return opts;
     }
 
@@ -961,12 +979,12 @@
         try {
           inst.playAd = function () { return inst; };
           inst.pauseAd = function () { return inst; };
-        } catch (e) {}
+        } catch (e) { }
         if (typeof inst.on === 'function') {
           const autoSkip = function () {
             try {
               if (typeof inst.skipAd === 'function') inst.skipAd();
-            } catch (e) {}
+            } catch (e) { }
           };
           inst.on('adPlay', autoSkip);
           inst.on('adStarted', autoSkip);
@@ -975,15 +993,15 @@
           inst.on('adError', function () {
             try {
               if (typeof inst.play === 'function') inst.play();
-            } catch (e) {}
+            } catch (e) { }
           });
           inst.on('adBlock', function () {
             try {
               if (typeof inst.play === 'function') inst.play();
-            } catch (e) {}
+            } catch (e) { }
           });
         }
-      } catch (e) {}
+      } catch (e) { }
       return inst;
     }
 
@@ -1015,7 +1033,7 @@
           currentJw = typeof val === 'function' ? createJwProxy(val) : val;
         }
       });
-    } catch (e) {}
+    } catch (e) { }
   })();
 
   // --- UNIVERSAL VIDEO AD AUTO-SKIPPER & FAST-FORWARD ---
@@ -1041,7 +1059,7 @@
             }
             btn.__ws_clicked = true;
             btn.click();
-          } catch (e) {}
+          } catch (e) { }
         }
       }
 
@@ -1060,7 +1078,7 @@
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (typeof MutationObserver !== 'undefined') {
@@ -1084,71 +1102,71 @@
     try {
       // 0a. Disarm Clickadu OnClick (on.js) ProxyListener, PrefetchService, onclopen, and loaded flags
       const noopProxyListener = Object.freeze({
-        init: function () {},
-        addRealHandler: function () {},
+        init: function () { },
+        addRealHandler: function () { },
         gn: new Set(),
         mn: true,
-        proxy: function () {}
+        proxy: function () { }
       });
       const noopPrefetchService = Object.freeze({
-        addUrls: function () {}
+        addUrls: function () { }
       });
       try {
         Object.defineProperty(window, 'UHJveHlMaXN0ZW5lcg==', {
           get() { return noopProxyListener; },
-          set() {},
+          set() { },
           configurable: false
         });
-      } catch (e) {}
+      } catch (e) { }
       try {
         Object.defineProperty(window, 'UHJlZmV0Y2hTZXJ2aWNl', {
           get() { return noopPrefetchService; },
-          set() {},
+          set() { },
           configurable: false
         });
-      } catch (e) {}
+      } catch (e) { }
       try {
         Object.defineProperty(window, 'onclopen', {
           get() { return function () { return null; }; },
-          set() {},
+          set() { },
           configurable: false
         });
-      } catch (e) {}
+      } catch (e) { }
       ['zfgloadedpopup', 'zfgloadedonclick', 'zfgcodeloadedonclick', 'zfgloadedpushup', 'zfgloadedinpage', 'zfgloadedbanner', 'zfgloadedtag'].forEach(flag => {
         try {
           Object.defineProperty(window, flag, {
             get() { return true; },
-            set() {},
+            set() { },
             configurable: false
           });
-        } catch (e) {}
+        } catch (e) { }
       });
 
       // 0b. Disarm WPAdMngr / Clickaine (adManager.js), PopAds (jpm.js), HilltopAds, and ExoClick VideoSlider globals
       const dummyAdManager = {
-        init: function () {},
-        push: function () {},
-        show: function () {},
-        run: function () {},
-        register: function () {},
-        on: function () {},
-        runFormatSpot: function () {},
-        enableMagmaClickResolver: function () {},
-        addReconsileParams: function () {}
+        init: function () { },
+        push: function () { },
+        show: function () { },
+        run: function () { },
+        register: function () { },
+        on: function () { },
+        runFormatSpot: function () { },
+        enableMagmaClickResolver: function () { },
+        addReconsileParams: function () { }
       };
       ['AdManager', 'a3klsam', '_CAdM', '__adm_override', 'wpadmngr', 'wpshsdk', '_wpsh', 'admpid', '_adp'].forEach(key => {
         try {
           Object.defineProperty(window, key, {
             get() { return dummyAdManager; },
-            set() {},
+            set() { },
             configurable: true
           });
-        } catch (e) {}
+        } catch (e) { }
       });
       const dummyPopArray = Object.freeze({
         push: function () { return 0; },
         length: 0,
-        forEach: function () {},
+        forEach: function () { },
         map: function () { return []; },
         slice: function () { return []; }
       });
@@ -1156,90 +1174,90 @@
         try {
           Object.defineProperty(window, key, {
             get() { return dummyPopArray; },
-            set() {},
+            set() { },
             configurable: true
           });
-        } catch (e) {}
+        } catch (e) { }
       });
       ['pickDirect', 'createLayer'].forEach(fnName => {
         try {
           Object.defineProperty(window, fnName, {
-            get() { return function () {}; },
-            set() {},
+            get() { return function () { }; },
+            set() { },
             configurable: true
           });
-        } catch (e) {}
+        } catch (e) { }
       });
       const dummyPopMagic = Object.freeze({
         version: 12,
-        init: function () {},
-        preparePop: function () {},
-        preparePopWait: function () {},
-        addEventToElement: function () {},
-        addEvent: function () {},
+        init: function () { },
+        preparePop: function () { },
+        preparePopWait: function () { },
+        addEventToElement: function () { },
+        addEvent: function () { },
         shouldShow: function () { return false; },
         venorShouldShow: function () { return false; },
         methods: {
-          default: function () {},
-          chromeTab: function () {},
-          popup: function () {}
+          default: function () { },
+          chromeTab: function () { },
+          popup: function () { }
         }
       });
       try {
         Object.defineProperty(window, 'popMagic', {
           get() { return dummyPopMagic; },
-          set() {},
+          set() { },
           configurable: true
         });
-      } catch (e) {}
+      } catch (e) { }
       ['univresalP', 'handlePopunder', 'openNewTab', 'forceunder', 'markPopupAsOpened'].forEach(fn => {
         try {
           Object.defineProperty(window, fn, {
-            get() { return function () {}; },
-            set() {},
+            get() { return function () { }; },
+            set() { },
             configurable: true
           });
-        } catch (e) {}
+        } catch (e) { }
       });
       try {
         const curHostLower = (window.location && window.location.hostname || '').toLowerCase();
         if (/phimhdc/i.test(curHostLower)) {
-          try { document.cookie = 'popupOpened=true; path=/'; } catch (e) {}
+          try { document.cookie = 'popupOpened=true; path=/'; } catch (e) { }
         }
         if (/emturbovid|turbovid|turboviplay|turtleviplay|stbturbo/i.test(curHostLower)) {
           Object.defineProperty(window, 'premium', {
             get() { return '1'; },
-            set() {},
+            set() { },
             configurable: true
           });
         }
         Object.defineProperty(window, 'isadb', {
           get() { return false; },
-          set() {},
+          set() { },
           configurable: true
         });
         Object.defineProperty(window, 'googleAd', {
           get() { return true; },
-          set() {},
+          set() { },
           configurable: true
         });
         const noopAdcash = Object.freeze({
-          init: function () {}, show: function () {}, load: function () {}, push: function () {}, open: function () {}
+          init: function () { }, show: function () { }, load: function () { }, push: function () { }, open: function () { }
         });
         Object.defineProperty(window, 'Adcash', {
           get() { return noopAdcash; },
-          set() {},
+          set() { },
           configurable: true
         });
-        const noopY = Object.freeze(Object.assign(function () {}, {
-          init: function () {}, show: function () {}, pop: function () {}, run: function () {}
+        const noopY = Object.freeze(Object.assign(function () { }, {
+          init: function () { }, show: function () { }, pop: function () { }, run: function () { }
         }));
         Object.defineProperty(window, '__Y', {
           get() { return noopY; },
-          set() {},
+          set() { },
           configurable: true
         });
-      } catch (e) {}
+      } catch (e) { }
 
       // Wrap setTimeout & setInterval to disarm delayed popunders & anti-adblock overlays
       try {
@@ -1257,10 +1275,10 @@
               return true;
             }
             if (/\bwindow\.open\s*\(/i.test(fnStr) &&
-                (isStreamingOrEmbedContext || /pop|adblock|clickunder|popunder|tabunder|tapepops|fc2stream|emturbovid|turbovid/i.test(fnStr))) {
+              (isStreamingOrEmbedContext || /pop|adblock|clickunder|popunder|tabunder|tapepops|fc2stream|emturbovid|turbovid/i.test(fnStr))) {
               return true;
             }
-          } catch (e) {}
+          } catch (e) { }
           return false;
         };
         const origSetTimeout = window.setTimeout;
@@ -1281,20 +1299,20 @@
             return origSetInterval.apply(this === undefined ? window : this, arguments);
           };
         }
-      } catch (e) {}
+      } catch (e) { }
 
       // 0b1. Disarm PopAds (jpm.js / jph.js / visariomedia / xbetween) tokens and ExoClick
       ['fcc61ea9f74fd6326508704617f53191', 'fcc61ea9f74fd632fcc61ea9f74fd632'].forEach(key => {
         try {
           Object.defineProperty(window, key, {
             get() {
-              
-                            return true;
+
+              return true;
             },
-            set() {},
+            set() { },
             configurable: false
           });
-        } catch (e) {}
+        } catch (e) { }
       });
 
       // 0c. Hide ad script self-discovery attributes (script[data-clocid], script[data-admpid], etc.) from querySelector
@@ -1319,23 +1337,23 @@
           return origElQS.apply(this, arguments);
         };
       }
-    } catch (e) {}
+    } catch (e) { }
 
     function isAdUrl(urlStr) {
       if (!urlStr) return false;
       try {
         const lower = String(urlStr).toLowerCase();
         if (/\/get\/\d+\?id=\d+/i.test(lower) || /\/solid\.gif\?z=/i.test(lower) ||
-            /\/[0-9a-z]{2}\/[0-9a-f]{32}\.js(?:\?|$)/i.test(lower)) return true;
+          /\/[0-9a-z]{2}\/[0-9a-f]{32}\.js(?:\?|$)/i.test(lower)) return true;
         if (/^(?:https?:)?\/\//i.test(lower)) {
           try {
             const u = new URL(lower, window.location.href);
             const curHost = (window.location && window.location.hostname || '').toLowerCase();
             if ((!curHost || u.hostname.toLowerCase() !== curHost) && !isWhitelisted(lower) &&
-                /^\/(?=[0-9a-z]{5,8}\.js(?:\?|$))(?=.*\d)(?=.*[a-z])[0-9a-z]{5,8}\.js/i.test(u.pathname)) {
+              /^\/(?=[0-9a-z]{5,8}\.js(?:\?|$))(?=.*\d)(?=.*[a-z])[0-9a-z]{5,8}\.js/i.test(u.pathname)) {
               return true;
             }
-          } catch (err) {}
+          } catch (err) { }
         }
         const keywords = [
           'doubleclick', 'googlesyndication', 'googleadservices', 'adsterra', 'popads',
@@ -1357,7 +1375,8 @@
           'tapepops', 'watchadsontape', 'advertape', 'advtpe', 'tpead.net', 'advertisertape',
           'tapeadvertisement', 'gettapeads', 'tapeadsenjoyer', 'tapelovesads', 'highrevenuecpm',
           'facesnotebook', 'fc2ppv.buzz', '0i0i0i0.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
-          'qiq15od.com', '82gd88v.com', '0v3xzl6.com', '1ut8hmb.com', 'u5ztyuu.com', 'javhdhello.com', '/h5/files/overlay/', 'excavatenearbywand.com'
+          'qiq15od.com', '82gd88v.com', '0v3xzl6.com', '1ut8hmb.com', 'u5ztyuu.com', 'javhdhello.com', '/h5/files/overlay/', 'excavatenearbywand.com',
+          'acscdn.com', 'cdn.loadvid.com', '/aclib.js'
         ];
         if (/:8005\/(?:sc|d|cc)\/\d+/i.test(lower)) return true;
         return keywords.some(kw => lower.includes(kw));
@@ -1406,11 +1425,11 @@
             if ((attrLower === 'onerror' || attrLower === 'onload') && this._wsClickaduScript && isEnabled() && !isCurrentPageWhitelisted()) {
               const m = String(value || '').match(/^\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/);
               if (m && m[1] && typeof window !== 'undefined') {
-                const noop = function() {};
+                const noop = function () { };
                 try {
-                  Object.defineProperty(window, m[1], { get: () => noop, set: () => {}, configurable: true });
+                  Object.defineProperty(window, m[1], { get: () => noop, set: () => { }, configurable: true });
                 } catch (e) {
-                  try { window[m[1]] = noop; } catch (err) {}
+                  try { window[m[1]] = noop; } catch (err) { }
                 }
               }
               return;
@@ -1535,7 +1554,7 @@
     try {
       Object.defineProperty(window, 'on_tvc', {
         get() { return 0; },
-        set(val) {},
+        set(val) { },
         configurable: true
       });
       const autoResolveTvc = () => {
@@ -1544,7 +1563,7 @@
           if (tvc) {
             window.postMessage('tvc:done', '*');
           }
-        } catch (e) {}
+        } catch (e) { }
       };
       if (typeof window.addEventListener === 'function') {
         window.addEventListener('DOMContentLoaded', autoResolveTvc, { once: true });
@@ -1554,7 +1573,7 @@
         const tvcObserver = new MutationObserver(autoResolveTvc);
         tvcObserver.observe(document.documentElement || document, { childList: true, subtree: true });
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // 2. Mock Classes for Anti-AdBlock libraries (FuckAdBlock, BlockAdBlock, Sniffer)
     const createAntiAdBlockInstance = () => {
@@ -1862,13 +1881,13 @@
         const pClass = (typeof p.className === 'string') ? p.className.toLowerCase() : '';
         const pId = getSafeId(p).toLowerCase();
         if (/player|video|jwplayer|vjs|plyr|artplayer|dplayer|xgplayer|fluid_player|media|playleft|macplayer/i.test(pClass) ||
-            /player|video|jwplayer|vjs|plyr|artplayer|dplayer|xgplayer|fluid_player|media|playleft|macplayer/i.test(pId)) {
+          /player|video|jwplayer|vjs|plyr|artplayer|dplayer|xgplayer|fluid_player|media|playleft|macplayer/i.test(pId)) {
           return true;
         }
         p = p.parentElement;
         depth++;
       }
-    } catch (e) {}
+    } catch (e) { }
     return false;
   }
 
@@ -1894,7 +1913,7 @@
       const elId = getSafeId(el).toLowerCase();
       // NEVER treat elements with explicit ad markers as movie banners!
       if (/(?:^|[\s_-])(?:ad|ads|qc|popup|catfish|banner-ad|ad-banner|floater)(?:[\s_-]|$)/i.test(elClass) ||
-          /(?:^|[\s_-])(?:ad|ads|qc|popup|catfish|banner-ad|ad-banner)(?:[\s_-]|$)/i.test(elId)) {
+        /(?:^|[\s_-])(?:ad|ads|qc|popup|catfish|banner-ad|ad-banner)(?:[\s_-]|$)/i.test(elId)) {
         return false;
       }
 
@@ -1926,7 +1945,7 @@
             if (imgHost === curHost || imgHost.endsWith('.' + curHost) || curHost.endsWith('.' + imgHost)) {
               return true;
             }
-          } catch(e) {}
+          } catch (e) { }
         }
         const alt = (el.alt || el.title || '').toLowerCase();
         if (alt && (/phim|tập|season|episode|trailer|movie|film/i.test(alt))) return true;
@@ -1937,7 +1956,7 @@
           return true;
         }
       }
-    } catch(e) {}
+    } catch (e) { }
     return false;
   }
 
@@ -2025,7 +2044,7 @@
         }
         return origPreventDefault.apply(this, arguments);
       };
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // --- VIDEO PLAYER NATIVE PASS-THROUGH (ZERO INTERFERENCE) ---
@@ -2053,355 +2072,187 @@
           document.documentElement.style.setProperty('pointer-events', 'auto', 'important');
         }
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
-    const IN_PLAYER_AD_OVERLAY_SEL =
-      '#nuevoa, #anuevo, #aclose, .vast_clickthrough_layer, .nva-center, .nva-midroll, .fluid_vpaid_slot, ' +
-      '#catfish-banner, .popup-banner, .fxPane, #fxStartPane, .fxPaneBody, .fxPaneClose, .fxFallback, ' +
-      'iframe[src*="html.php"], iframe[src*="start_html"], iframe[src*="pause_html"], ' +
-      'div:has(> iframe[src*="html.php"]), div:has(> .fxPane), ' +
-      '[data-cl-spot], [data-cl-overlay], [data-clocid], .video-ad-overlay, ' +
-      '#pop, #pop1, #pop2, .div_pop, .movv-ad, [class*="bn-container"]';
+  const IN_PLAYER_AD_OVERLAY_SEL =
+    '#nuevoa, #anuevo, #aclose, .vast_clickthrough_layer, .nva-center, .nva-midroll, .fluid_vpaid_slot, ' +
+    '#catfish-banner, .popup-banner, .fxPane, #fxStartPane, .fxPaneBody, .fxPaneClose, .fxFallback, ' +
+    'iframe[src*="html.php"], iframe[src*="start_html"], iframe[src*="pause_html"], ' +
+    'div:has(> iframe[src*="html.php"]), div:has(> .fxPane), ' +
+    '[data-cl-spot], [data-cl-overlay], [data-clocid], .video-ad-overlay, ' +
+    '#pop, #pop1, #pop2, .div_pop, .movv-ad, [class*="bn-container"]';
 
-    const PROTECTED_CONTROL_SEL =
-      'video, audio, button, input, .play-overlay, #mainvideo, .plyr__controls, .plyr__control, ' +
-      '.jw-controls, .jw-controlbar, .jw-icon, .vjs-control-bar, .art-controls, .dplayer-controller, .fluid_controls_container';
+  const PROTECTED_CONTROL_SEL =
+    'video, audio, button, input, .play-overlay, #mainvideo, .plyr__controls, .plyr__control, ' +
+    '.jw-controls, .jw-controlbar, .jw-icon, .vjs-control-bar, .art-controls, .dplayer-controller, .fluid_controls_container';
 
-    function findInlineClickjackDiv(target) {
-      if (!target || target.nodeType !== 1) return null;
-      if (target.closest && target.closest(PROTECTED_CONTROL_SEL)) return null;
-      const checkNode = (node) => {
-        if (!node || node.nodeType !== 1 || node === document.body || node === document.documentElement) return false;
-        const tag = (node.tagName || '').toLowerCase();
-        if (tag !== 'div') return false;
-        if (node.closest && node.closest(PROTECTED_CONTROL_SEL)) return false;
-        if (node.querySelector && node.querySelector('video, button, input')) return false;
-        const styleAttr = (node.getAttribute && node.getAttribute('style') || '').toLowerCase().replace(/\s+/g, '');
-        const z = node.style ? parseInt(node.style.zIndex, 10) : 0;
-        const isHighZ = styleAttr.includes('z-index:300000') || styleAttr.includes('z-index:2147483647') || styleAttr.includes('z-index:99999999') || z >= 300000;
-        const isTransparent = styleAttr.includes('opacity:0.01') || /opacity:0(?:\.0+)?(?:;|$)/.test(styleAttr) || styleAttr.includes('background:transparent');
-        if (isHighZ && (isTransparent || styleAttr.includes('z-index:300000')) && !(node.innerText && node.innerText.trim())) {
+  function findInlineClickjackDiv(target) {
+    if (!target || target.nodeType !== 1) return null;
+    if (target.closest && target.closest(PROTECTED_CONTROL_SEL)) return null;
+    const checkNode = (node) => {
+      if (!node || node.nodeType !== 1 || node === document.body || node === document.documentElement) return false;
+      const tag = (node.tagName || '').toLowerCase();
+      if (tag !== 'div') return false;
+      if (node.closest && node.closest(PROTECTED_CONTROL_SEL)) return false;
+      if (node.querySelector && node.querySelector('video, button, input')) return false;
+      const styleAttr = (node.getAttribute && node.getAttribute('style') || '').toLowerCase().replace(/\s+/g, '');
+      const z = node.style ? parseInt(node.style.zIndex, 10) : 0;
+      const isHighZ = styleAttr.includes('z-index:300000') || styleAttr.includes('z-index:2147483647') || styleAttr.includes('z-index:99999999') || z >= 300000;
+      const isTransparent = styleAttr.includes('opacity:0.01') || /opacity:0(?:\.0+)?(?:;|$)/.test(styleAttr) || styleAttr.includes('background:transparent');
+      if (isHighZ && (isTransparent || styleAttr.includes('z-index:300000')) && !(node.innerText && node.innerText.trim())) {
+        return true;
+      }
+      // Anonymous clickjack div inside JWPlayer wrapper (.jw-wrapper > div without jw- class)
+      if (node.parentElement && node.parentElement.classList && node.parentElement.classList.contains('jw-wrapper')) {
+        const cls = typeof node.className === 'string' ? node.className : '';
+        if (!cls.includes('jw-') && (styleAttr.includes('position:fixed') || styleAttr.includes('position:absolute') || isHighZ || isTransparent) && !(node.innerText && node.innerText.trim())) {
           return true;
         }
-        // Anonymous clickjack div inside JWPlayer wrapper (.jw-wrapper > div without jw- class)
-        if (node.parentElement && node.parentElement.classList && node.parentElement.classList.contains('jw-wrapper')) {
-          const cls = typeof node.className === 'string' ? node.className : '';
-          if (!cls.includes('jw-') && (styleAttr.includes('position:fixed') || styleAttr.includes('position:absolute') || isHighZ || isTransparent) && !(node.innerText && node.innerText.trim())) {
-            return true;
+      }
+      return false;
+    };
+    if (checkNode(target)) return target;
+    if (target.parentElement && checkNode(target.parentElement)) return target.parentElement;
+    return null;
+  }
+
+  function interceptInPlayerOverlayOrIframeAnchor(e, target, label) {
+    if (isWhitelistedUserscriptUi(target)) return 'PROTECTED';
+    const explicitOverlay = target.closest && target.closest(IN_PLAYER_AD_OVERLAY_SEL);
+    const inPlayerAdOverlay = (explicitOverlay && !(target.closest && target.closest(PROTECTED_CONTROL_SEL)))
+      ? explicitOverlay
+      : findInlineClickjackDiv(target);
+
+    if (inPlayerAdOverlay) {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        inPlayerAdOverlay.style.pointerEvents = 'none';
+        inPlayerAdOverlay.style.display = 'none';
+        inPlayerAdOverlay.remove();
+      } catch (err) { }
+      console.log(`[Anti Pop-Under] Intercepted and removed in-player ad overlay on ${label}:`, inPlayerAdOverlay);
+      try {
+        const playerCont = (target.closest && target.closest('.kt-player, [class*="player" i], .video-holder, .player-holder')) || document;
+        if (playerCont) {
+          if (playerCont.classList) playerCont.classList.remove('is-ad-visible');
+          const touch = e.changedTouches && e.changedTouches[0];
+          const cx = touch ? touch.clientX : e.clientX;
+          const cy = touch ? touch.clientY : e.clientY;
+          let tappedPlayOverlay = false;
+          if (typeof cx === 'number' && typeof cy === 'number' && typeof document.elementFromPoint === 'function') {
+            const under = document.elementFromPoint(cx, cy);
+            if (under && under !== document.body && under !== inPlayerAdOverlay && !findInlineClickjackDiv(under) && typeof under.click === 'function') {
+              tappedPlayOverlay = Boolean(under.closest && under.closest('.play-overlay'));
+              under.click();
+            }
+          }
+          if (!tappedPlayOverlay) {
+            const stOverlay = document.querySelector && document.querySelector('.play-overlay');
+            if (stOverlay && document.getElementById('mainvideo') && typeof stOverlay.click === 'function') {
+              stOverlay.click();
+            }
+          }
+          const vid = playerCont.querySelector('video');
+          if (vid && vid.paused) {
+            const p = vid.play();
+            if (p && p.catch) p.catch(() => { });
           }
         }
-        return false;
-      };
-      if (checkNode(target)) return target;
-      if (target.parentElement && checkNode(target.parentElement)) return target.parentElement;
-      return null;
+      } catch (err) { }
+      return 'HANDLED';
     }
 
-    function interceptInPlayerOverlayOrIframeAnchor(e, target, label) {
-      if (isWhitelistedUserscriptUi(target)) return 'PROTECTED';
-      const explicitOverlay = target.closest && target.closest(IN_PLAYER_AD_OVERLAY_SEL);
-      const inPlayerAdOverlay = (explicitOverlay && !(target.closest && target.closest(PROTECTED_CONTROL_SEL)))
-        ? explicitOverlay
-        : findInlineClickjackDiv(target);
-
-      if (inPlayerAdOverlay) {
-        e.preventDefault();
-        e.stopPropagation();
-        try {
-          inPlayerAdOverlay.style.pointerEvents = 'none';
-          inPlayerAdOverlay.style.display = 'none';
-          inPlayerAdOverlay.remove();
-        } catch (err) {}
-        console.log(`[Anti Pop-Under] Intercepted and removed in-player ad overlay on ${label}:`, inPlayerAdOverlay);
-        try {
-          const playerCont = (target.closest && target.closest('.kt-player, [class*="player" i], .video-holder, .player-holder')) || document;
-          if (playerCont) {
-            if (playerCont.classList) playerCont.classList.remove('is-ad-visible');
-            const touch = e.changedTouches && e.changedTouches[0];
-            const cx = touch ? touch.clientX : e.clientX;
-            const cy = touch ? touch.clientY : e.clientY;
-            let tappedPlayOverlay = false;
-            if (typeof cx === 'number' && typeof cy === 'number' && typeof document.elementFromPoint === 'function') {
-              const under = document.elementFromPoint(cx, cy);
-              if (under && under !== document.body && under !== inPlayerAdOverlay && !findInlineClickjackDiv(under) && typeof under.click === 'function') {
-                tappedPlayOverlay = Boolean(under.closest && under.closest('.play-overlay'));
-                under.click();
-              }
-            }
-            if (!tappedPlayOverlay) {
-              const stOverlay = document.querySelector && document.querySelector('.play-overlay');
-              if (stOverlay && document.getElementById('mainvideo') && typeof stOverlay.click === 'function') {
-                stOverlay.click();
-              }
-            }
-            const vid = playerCont.querySelector('video');
-            if (vid && vid.paused) {
-              const p = vid.play();
-              if (p && p.catch) p.catch(() => {});
-            }
-          }
-        } catch (err) {}
-        return 'HANDLED';
-      }
-
-      if (window.self !== window.top) {
-        const iframeAnchor = target.tagName === 'A' ? target : (target.closest && target.closest('a[href]'));
-        if (iframeAnchor) {
-          const href = iframeAnchor.getAttribute('href') || iframeAnchor.href || '';
-          const origHref = (iframeAnchor.dataset && iframeAnchor.dataset.wsOrigHref) ? iframeAnchor.dataset.wsOrigHref : '';
-          let isExtOrAd = false;
-          if (origHref && origHref !== href) {
+    if (window.self !== window.top) {
+      const iframeAnchor = target.tagName === 'A' ? target : (target.closest && target.closest('a[href]'));
+      if (iframeAnchor) {
+        const href = iframeAnchor.getAttribute('href') || iframeAnchor.href || '';
+        const origHref = (iframeAnchor.dataset && iframeAnchor.dataset.wsOrigHref) ? iframeAnchor.dataset.wsOrigHref : '';
+        let isExtOrAd = false;
+        if (origHref && origHref !== href) {
+          isExtOrAd = true;
+        } else if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
+          if (gamblingRegex.test(href) || adUrlRegex.test(href)) {
             isExtOrAd = true;
-          } else if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
-            if (gamblingRegex.test(href) || adUrlRegex.test(href)) {
-              isExtOrAd = true;
-            } else if (iframeAnchor.getAttribute('target') === '_blank') {
-              try {
-                const uHost = new URL(href, window.location.href).hostname.replace(/^www\./i, '').toLowerCase();
-                const cHost = (window.location.hostname || '').replace(/^www\./i, '').toLowerCase();
-                if (uHost && cHost && uHost !== cHost && !uHost.endsWith('.' + cHost) && !cHost.endsWith('.' + uHost)) {
-                  isExtOrAd = true;
-                }
-              } catch (err) {}
-            }
-          }
-          if (isExtOrAd) {
-            e.preventDefault();
-            e.stopPropagation();
+          } else if (iframeAnchor.getAttribute('target') === '_blank') {
             try {
-              const pos = iframeAnchor.style && iframeAnchor.style.position;
-              if (pos === 'fixed' || pos === 'absolute' || !(iframeAnchor.innerText && iframeAnchor.innerText.trim())) {
-                iframeAnchor.style.pointerEvents = 'none';
-                iframeAnchor.remove();
+              const uHost = new URL(href, window.location.href).hostname.replace(/^www\./i, '').toLowerCase();
+              const cHost = (window.location.hostname || '').replace(/^www\./i, '').toLowerCase();
+              if (uHost && cHost && uHost !== cHost && !uHost.endsWith('.' + cHost) && !cHost.endsWith('.' + uHost)) {
+                isExtOrAd = true;
               }
-              const vid = document.querySelector('video');
-              if (vid && vid.paused) {
-                const p = vid.play();
-                if (p && p.catch) p.catch(() => {});
-              }
-            } catch (err) {}
-            reportBlocked(href, `Blocked external/ad overlay link inside player iframe (${label})`);
-            return 'HANDLED';
+            } catch (err) { }
           }
         }
-        return 'IFRAME_PASSTHROUGH';
-      }
-      return 'CONTINUE';
-    }
-
-    function safeClickTarget(el) {
-      if (!el) return;
-      const clickable = (typeof el.closest === 'function' ? el.closest('a, button, [role="button"], [onclick]') : null) || el;
-      if (clickable && typeof clickable.click === 'function') clickable.click();
-    }
-
-    // Handle user clicks in bubbling phase (capture: false)
-    window.addEventListener('click', (e) => {
-      if (!e.isTrusted) return; // Standard 2: Validate isTrusted
-      lastInteractionTime = Date.now();
-      lastInteractionEvent = e;
-      if (!isEnabled() || isCurrentPageWhitelisted()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) {
-        // In fullscreen: allow all player controls and play/pause immediately,
-        // but STILL intercept external ad links and clickjack overlays!
-        let hasAdAnchor = false;
-        let c = e.target;
-        while (c && c !== document.body && c !== document.documentElement) {
-          if (c.tagName === 'A' && c.href && !c.href.startsWith('#') && !c.href.startsWith('javascript:')) {
-            hasAdAnchor = true;
-            break;
-          }
-          c = c.parentElement;
-        }
-        if (!hasAdAnchor && !isClickjackOverlay(e.target)) return;
-      }
-      // Never block interactions when Target Picker mode is active on page
-      if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
-      const target = e.target;
-      if (!target) return;
-
-      // 0. XỬ LÝ ĐẦU TIÊN: TIÊU DIỆT LỚP PHỦ QUẢNG CÁO NẰM ĐÈ TRÊN HOẶC TRONG PLAYER (KỂ CẢ TRONG EMBEDDED IFRAME)
-      const frameStatus = interceptInPlayerOverlayOrIframeAnchor(e, target, 'click');
-      if (frameStatus !== 'CONTINUE') return;
-
-      // 1. NGUYÊN TẮC BẤT KHẢ XÂM PHẠM: NÉ TRÌNH PHÁT VIDEO RA 100%
-      // Mọi thao tác click, tua, dừng, điều khiển âm lượng phát sinh từ bên trong Video Player:
-      // RETURN NGAY LẬP TỨC để trình phát nhận 100% tương tác tự nhiên, tuyệt đối không can thiệp!
-      const tag = target.tagName ? target.tagName.toLowerCase() : '';
-      if (tag === 'video' || tag === 'audio') return;
-
-      const hasAnchor = target.tagName === 'A' || (target.closest && target.closest('a'));
-      if (!hasAnchor) {
-        if (isInsideVideoPlayer(target) || isMovieBannerOrPoster(target)) return;
-        let checkPlayer = target;
-        while (checkPlayer && checkPlayer !== document.body && checkPlayer !== document.documentElement) {
-          if (isInsideVideoPlayer(checkPlayer) || isMovieBannerOrPoster(checkPlayer)) {
-            return;
-          }
-          checkPlayer = checkPlayer.parentElement;
-        }
-      }
-
-      if (target.querySelector && target.querySelector('video, audio')) return;
-
-      if (target.closest && target.closest(
-        '.fluid_controls_container, .vjs-control-bar, .jw-controls, [class*="control-bar"], ' +
-        '[class*="controls"], [class*="controller"], .ytp-chrome-bottom, .art-controls, ' +
-        '.dplayer-controller, [class*="play-btn"], [class*="btn-play"], [class*="play_btn"], ' +
-        '[class*="vjs-play-control"], [class*="jw-icon-playback"], #playleft, [id*="playleft" i], .MacPlayer'
-      )) {
-        return;
-      }
-
-      // 2. Chặn lớp phủ tàng hình clickjacking ngoài player (nếu có)
-      if (isClickjackOverlay(target)) {
-        e.preventDefault();
-        e.stopPropagation();
-        try { 
-          target.style.pointerEvents = 'none';
-          target.remove(); 
-        } catch (err) {}
-        console.log('[Anti Pop-Under] Intercepted click on full-screen clickjack overlay outside player, removed:', target);
-        // CRITICAL FIX: Forward click to the real element underneath so the user's action is never lost!
-        try {
-          const underlying = document.elementFromPoint(e.clientX, e.clientY);
-          if (underlying && underlying !== target && !isClickjackOverlay(underlying)) {
-            safeClickTarget(underlying);
-          }
-        } catch (err) {}
-        return;
-      }
-
-      // 2. Nhận diện nếu click phát sinh từ bên trong video player hoặc poster/nội dung phim
-      let inPlayer = isInsideVideoPlayer(target) || isMovieBannerOrPoster(target);
-      if (!inPlayer) {
-        let check = target;
-        while (check && check !== document && check !== document.body && check !== document.documentElement) {
-          if (isInsideVideoPlayer(check) || isMovieBannerOrPoster(check)) {
-            inPlayer = true;
-            break;
-          }
-          check = check.parentElement;
-        }
-      }
-
-      // 3. Kiểm tra xem click có nằm trong thẻ liên kết <a> hay không
-      let curr = target;
-      let anchor = null;
-      while (curr && curr !== document && curr !== document.body && curr !== document.documentElement) {
-        if (curr.tagName && curr.tagName.toLowerCase() === 'a') {
-          anchor = curr;
-          break;
-        }
-        curr = curr.parentElement;
-      }
-
-      // Nếu click thuộc video player hoặc poster phim và KHÔNG PHẢI là thẻ <a>:
-      // Cho qua 100% để người dùng thoải mái click play/pause, tua hay tương tác bình thường!
-      if (inPlayer && !anchor) return;
-
-      // 4. Nếu có thẻ <a>, kiểm tra hành vi nhảy trang popunder
-      if (anchor && anchor.href) {
-        // Phục hồi link nếu bị script quảng cáo tráo đổi lúc touchstart
-        if (anchor.dataset && anchor.dataset.wsOrigHref && anchor.dataset.wsOrigHref !== anchor.getAttribute('href')) {
+        if (isExtOrAd) {
           e.preventDefault();
           e.stopPropagation();
-          const safeHref = anchor.dataset.wsOrigHref;
-          anchor.setAttribute('href', safeHref);
-          anchor.href = safeHref;
-          console.log('[Anti Pop-Under] Reverted hijacked link in Main World, navigating to:', safeHref);
-          window.location.href = safeHref;
-          return;
-        }
-
-        let isExternal = false;
-        try {
-          const targetHost = new URL(anchor.href, window.location.href).hostname.toLowerCase();
-          const curHost = window.location.hostname.toLowerCase();
-          isExternal = targetHost && targetHost !== curHost && !targetHost.endsWith('.' + curHost);
-        } catch (err) {
-          isExternal = false;
-        }
-
-        // Nếu anchor trỏ ra ngoài và không thuộc whitelist:
-        if (isExternal && !isWhitelisted(anchor.href)) {
-          const isTargetBlank = (anchor.getAttribute('target') || '').toLowerCase() === '_blank';
-          const contextName = isTargetBlank ? 'anchor.click._blank' : 'anchor.click';
-          if (!checkNavigationOrPopup(anchor.href, contextName)) {
-            e.preventDefault();
-            // Nếu click nằm bên trong player (ví dụ click vào khung video bị bọc anchor ngoài):
-            // Chỉ gọi preventDefault() để chặn nhảy trang, KHÔNG gọi stopPropagation()
-            // để sự kiện click vẫn truyền tới player thực hiện play/pause tự nhiên!
-            if (inPlayer) {
-              console.log('[Anti Pop-Under] Prevented ad jump inside player, passing click to player:', anchor.href);
-            } else {
-              e.stopPropagation();
+          try {
+            const pos = iframeAnchor.style && iframeAnchor.style.position;
+            if (pos === 'fixed' || pos === 'absolute' || !(iframeAnchor.innerText && iframeAnchor.innerText.trim())) {
+              iframeAnchor.style.pointerEvents = 'none';
+              iframeAnchor.remove();
             }
-            reportBlocked(anchor.href, `Blocked popunder link click (${contextName})`);
-            console.log('[Anti Pop-Under] Blocked click on ad anchor link:', anchor.href);
-            return;
-          }
+            const vid = document.querySelector('video');
+            if (vid && vid.paused) {
+              const p = vid.play();
+              if (p && p.catch) p.catch(() => { });
+            }
+          } catch (err) { }
+          reportBlocked(href, `Blocked external/ad overlay link inside player iframe (${label})`);
+          return 'HANDLED';
         }
-
-        // Nếu anchor nằm trong player nhưng là link nội bộ (như đổi tập phim, chọn server): cho qua tự nhiên!
-        if (inPlayer) return;
       }
-    }, false); // ALWAYS use bubbling phase (capture: false) so player receives events natively first
+      return 'IFRAME_PASSTHROUGH';
+    }
+    return 'CONTINUE';
+  }
 
-    // --- CAPTURE-PHASE MICRO-TILE CLICKJACK INTERCEPTOR (MOBILE) ---
-    // Runs before page/document touchend listeners so empty fixed opacity<=0.05 tiles never trigger redirects.
-    // Strictly ignores images, thumbnails, links, forms, buttons, and player controls.
-    window.addEventListener('touchend', (e) => {
-      if (isScrollingTouch || !e.isTrusted || !isEnabled() || isCurrentPageWhitelisted()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) return;
-      if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
-      const target = e.target;
-      if (!target || target.nodeType !== 1 || target.tagName !== 'DIV') return;
-      if (target.children.length > 0 || (target.textContent || '').trim().length > 0) return;
-      if (isInsideVideoPlayer(target) || isMovieBannerOrPoster(target)) return;
-      if (target.closest && target.closest('a, picture, figure, form, button, nav, header, footer, video, .plyr, .jwplayer, .video-js')) return;
-      try {
-        const st = window.getComputedStyle(target);
-        const op = parseFloat(st.opacity);
-        const hasBgImg = st.backgroundImage && st.backgroundImage !== 'none';
-        if (st.position === 'fixed' && !isNaN(op) && op <= 0.05 && !hasBgImg) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          target.style.pointerEvents = 'none';
-          target.remove();
-          console.log('[Anti Pop-Under] Capture-blocked mobile micro clickjack tile');
-          const touch = e.changedTouches && e.changedTouches[0];
-          if (touch && typeof document.elementFromPoint === 'function') {
-            const under = document.elementFromPoint(touch.clientX, touch.clientY);
-            if (under && under !== target && under !== document.body && under !== document.documentElement) {
-              safeClickTarget(under);
-            }
-          }
+  function safeClickTarget(el) {
+    if (!el) return;
+    const clickable = (typeof el.closest === 'function' ? el.closest('a, button, [role="button"], [onclick]') : null) || el;
+    if (clickable && typeof clickable.click === 'function') clickable.click();
+  }
+
+  // Handle user clicks in bubbling phase (capture: false)
+  window.addEventListener('click', (e) => {
+    if (!e.isTrusted) return; // Standard 2: Validate isTrusted
+    lastInteractionTime = Date.now();
+    lastInteractionEvent = e;
+    if (!isEnabled() || isCurrentPageWhitelisted()) return;
+    if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) {
+      // In fullscreen: allow all player controls and play/pause immediately,
+      // but STILL intercept external ad links and clickjack overlays!
+      let hasAdAnchor = false;
+      let c = e.target;
+      while (c && c !== document.body && c !== document.documentElement) {
+        if (c.tagName === 'A' && c.href && !c.href.startsWith('#') && !c.href.startsWith('javascript:')) {
+          hasAdAnchor = true;
+          break;
         }
-      } catch (err) {}
-    }, true);
+        c = c.parentElement;
+      }
+      if (!hasAdAnchor && !isClickjackOverlay(e.target)) return;
+    }
+    // Never block interactions when Target Picker mode is active on page
+    if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
+    const target = e.target;
+    if (!target) return;
 
-    // --- MOBILE TOUCH OVERLAY & POPUNDER INTERCEPTOR (BUBBLING PHASE, ZERO VIDEO/THUMBNAIL INTERFERENCE) ---
-    window.addEventListener('touchend', (e) => {
-      if (isScrollingTouch) return;
-      if (!e.isTrusted) return;
-      if (!isEnabled() || isCurrentPageWhitelisted()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) return;
-      if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
+    // 0. XỬ LÝ ĐẦU TIÊN: TIÊU DIỆT LỚP PHỦ QUẢNG CÁO NẰM ĐÈ TRÊN HOẶC TRONG PLAYER (KỂ CẢ TRONG EMBEDDED IFRAME)
+    const frameStatus = interceptInPlayerOverlayOrIframeAnchor(e, target, 'click');
+    if (frameStatus !== 'CONTINUE') return;
 
-      const target = e.target;
-      if (!target) return;
+    // 1. NGUYÊN TẮC BẤT KHẢ XÂM PHẠM: NÉ TRÌNH PHÁT VIDEO RA 100%
+    // Mọi thao tác click, tua, dừng, điều khiển âm lượng phát sinh từ bên trong Video Player:
+    // RETURN NGAY LẬP TỨC để trình phát nhận 100% tương tác tự nhiên, tuyệt đối không can thiệp!
+    const tag = target.tagName ? target.tagName.toLowerCase() : '';
+    if (tag === 'video' || tag === 'audio') return;
 
-      // 0. XỬ LÝ ĐẦU TIÊN: TIÊU DIỆT LỚP PHỦ QUẢNG CÁO NẰM ĐÈ TRÊN HOẶC TRONG PLAYER (KỂ CẢ TRONG EMBEDDED IFRAME)
-      const frameStatus = interceptInPlayerOverlayOrIframeAnchor(e, target, 'touch');
-      if (frameStatus !== 'CONTINUE') return;
-
-      // 1. NGUYÊN TẮC BẤT KHẢ XÂM PHẠM: NÉ TRÌNH PHÁT VIDEO VÀ THUMBNAIL/POSTER RA 100%
-      const tag = target.tagName ? target.tagName.toLowerCase() : '';
-      if (tag === 'video' || tag === 'audio') return;
+    const hasAnchor = target.tagName === 'A' || (target.closest && target.closest('a'));
+    if (!hasAnchor) {
       if (isInsideVideoPlayer(target) || isMovieBannerOrPoster(target)) return;
-
       let checkPlayer = target;
       while (checkPlayer && checkPlayer !== document.body && checkPlayer !== document.documentElement) {
         if (isInsideVideoPlayer(checkPlayer) || isMovieBannerOrPoster(checkPlayer)) {
@@ -2409,39 +2260,207 @@
         }
         checkPlayer = checkPlayer.parentElement;
       }
+    }
 
-      if (target.querySelector && target.querySelector('video, audio')) return;
+    if (target.querySelector && target.querySelector('video, audio')) return;
 
-      if (target.closest && target.closest(
-        '.fluid_controls_container, .vjs-control-bar, .jw-controls, [class*="control-bar"], ' +
-        '[class*="controls"], [class*="controller"], .ytp-chrome-bottom, .art-controls, ' +
-        '.dplayer-controller, [class*="play-btn"], [class*="btn-play"], [class*="play_btn"], ' +
-        '[class*="vjs-play-control"], [class*="jw-icon-playback"], #playleft, [id*="playleft" i], .MacPlayer'
-      )) {
-        return;
+    if (target.closest && target.closest(
+      '.fluid_controls_container, .vjs-control-bar, .jw-controls, [class*="control-bar"], ' +
+      '[class*="controls"], [class*="controller"], .ytp-chrome-bottom, .art-controls, ' +
+      '.dplayer-controller, [class*="play-btn"], [class*="btn-play"], [class*="play_btn"], ' +
+      '[class*="vjs-play-control"], [class*="jw-icon-playback"], #playleft, [id*="playleft" i], .MacPlayer'
+    )) {
+      return;
+    }
+
+    // 2. Chặn lớp phủ tàng hình clickjacking ngoài player (nếu có)
+    if (isClickjackOverlay(target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        target.style.pointerEvents = 'none';
+        target.remove();
+      } catch (err) { }
+      console.log('[Anti Pop-Under] Intercepted click on full-screen clickjack overlay outside player, removed:', target);
+      // CRITICAL FIX: Forward click to the real element underneath so the user's action is never lost!
+      try {
+        const underlying = document.elementFromPoint(e.clientX, e.clientY);
+        if (underlying && underlying !== target && !isClickjackOverlay(underlying)) {
+          safeClickTarget(underlying);
+        }
+      } catch (err) { }
+      return;
+    }
+
+    // 2. Nhận diện nếu click phát sinh từ bên trong video player hoặc poster/nội dung phim
+    let inPlayer = isInsideVideoPlayer(target) || isMovieBannerOrPoster(target);
+    if (!inPlayer) {
+      let check = target;
+      while (check && check !== document && check !== document.body && check !== document.documentElement) {
+        if (isInsideVideoPlayer(check) || isMovieBannerOrPoster(check)) {
+          inPlayer = true;
+          break;
+        }
+        check = check.parentElement;
       }
+    }
 
-      // 2. Chặn và loại bỏ lớp phủ tàng hình clickjack trên màn hình cảm ứng di động
-      if (isClickjackOverlay(target)) {
+    // 3. Kiểm tra xem click có nằm trong thẻ liên kết <a> hay không
+    let curr = target;
+    let anchor = null;
+    while (curr && curr !== document && curr !== document.body && curr !== document.documentElement) {
+      if (curr.tagName && curr.tagName.toLowerCase() === 'a') {
+        anchor = curr;
+        break;
+      }
+      curr = curr.parentElement;
+    }
+
+    // Nếu click thuộc video player hoặc poster phim và KHÔNG PHẢI là thẻ <a>:
+    // Cho qua 100% để người dùng thoải mái click play/pause, tua hay tương tác bình thường!
+    if (inPlayer && !anchor) return;
+
+    // 4. Nếu có thẻ <a>, kiểm tra hành vi nhảy trang popunder
+    if (anchor && anchor.href) {
+      // Phục hồi link nếu bị script quảng cáo tráo đổi lúc touchstart
+      if (anchor.dataset && anchor.dataset.wsOrigHref && anchor.dataset.wsOrigHref !== anchor.getAttribute('href')) {
         e.preventDefault();
         e.stopPropagation();
-        try {
-          target.style.pointerEvents = 'none';
-          target.remove();
-        } catch (err) {}
-        console.log('[Anti Pop-Under] Intercepted touchend on clickjack overlay, removed:', target);
-        try {
-          const touch = e.changedTouches && e.changedTouches[0];
-          if (touch) {
-            const underlying = document.elementFromPoint(touch.clientX, touch.clientY);
-            if (underlying && underlying !== target && !isClickjackOverlay(underlying)) {
-              safeClickTarget(underlying);
-            }
-          }
-        } catch (err) {}
+        const safeHref = anchor.dataset.wsOrigHref;
+        anchor.setAttribute('href', safeHref);
+        anchor.href = safeHref;
+        console.log('[Anti Pop-Under] Reverted hijacked link in Main World, navigating to:', safeHref);
+        window.location.href = safeHref;
         return;
       }
-    }, false);
+
+      let isExternal = false;
+      try {
+        const targetHost = new URL(anchor.href, window.location.href).hostname.toLowerCase();
+        const curHost = window.location.hostname.toLowerCase();
+        isExternal = targetHost && targetHost !== curHost && !targetHost.endsWith('.' + curHost);
+      } catch (err) {
+        isExternal = false;
+      }
+
+      // Nếu anchor trỏ ra ngoài và không thuộc whitelist:
+      if (isExternal && !isWhitelisted(anchor.href)) {
+        const isTargetBlank = (anchor.getAttribute('target') || '').toLowerCase() === '_blank';
+        const contextName = isTargetBlank ? 'anchor.click._blank' : 'anchor.click';
+        if (!checkNavigationOrPopup(anchor.href, contextName)) {
+          e.preventDefault();
+          // Nếu click nằm bên trong player (ví dụ click vào khung video bị bọc anchor ngoài):
+          // Chỉ gọi preventDefault() để chặn nhảy trang, KHÔNG gọi stopPropagation()
+          // để sự kiện click vẫn truyền tới player thực hiện play/pause tự nhiên!
+          if (inPlayer) {
+            console.log('[Anti Pop-Under] Prevented ad jump inside player, passing click to player:', anchor.href);
+          } else {
+            e.stopPropagation();
+          }
+          reportBlocked(anchor.href, `Blocked popunder link click (${contextName})`);
+          console.log('[Anti Pop-Under] Blocked click on ad anchor link:', anchor.href);
+          return;
+        }
+      }
+
+      // Nếu anchor nằm trong player nhưng là link nội bộ (như đổi tập phim, chọn server): cho qua tự nhiên!
+      if (inPlayer) return;
+    }
+  }, false); // ALWAYS use bubbling phase (capture: false) so player receives events natively first
+
+  // --- CAPTURE-PHASE MICRO-TILE CLICKJACK INTERCEPTOR (MOBILE) ---
+  // Runs before page/document touchend listeners so empty fixed opacity<=0.05 tiles never trigger redirects.
+  // Strictly ignores images, thumbnails, links, forms, buttons, and player controls.
+  window.addEventListener('touchend', (e) => {
+    if (isScrollingTouch || !e.isTrusted || !isEnabled() || isCurrentPageWhitelisted()) return;
+    if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) return;
+    if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
+    const target = e.target;
+    if (!target || target.nodeType !== 1 || target.tagName !== 'DIV') return;
+    if (target.children.length > 0 || (target.textContent || '').trim().length > 0) return;
+    if (isInsideVideoPlayer(target) || isMovieBannerOrPoster(target)) return;
+    if (target.closest && target.closest('a, picture, figure, form, button, nav, header, footer, video, .plyr, .jwplayer, .video-js')) return;
+    try {
+      const st = window.getComputedStyle(target);
+      const op = parseFloat(st.opacity);
+      const hasBgImg = st.backgroundImage && st.backgroundImage !== 'none';
+      if (st.position === 'fixed' && !isNaN(op) && op <= 0.05 && !hasBgImg) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        target.style.pointerEvents = 'none';
+        target.remove();
+        console.log('[Anti Pop-Under] Capture-blocked mobile micro clickjack tile');
+        const touch = e.changedTouches && e.changedTouches[0];
+        if (touch && typeof document.elementFromPoint === 'function') {
+          const under = document.elementFromPoint(touch.clientX, touch.clientY);
+          if (under && under !== target && under !== document.body && under !== document.documentElement) {
+            safeClickTarget(under);
+          }
+        }
+      }
+    } catch (err) { }
+  }, true);
+
+  // --- MOBILE TOUCH OVERLAY & POPUNDER INTERCEPTOR (BUBBLING PHASE, ZERO VIDEO/THUMBNAIL INTERFERENCE) ---
+  window.addEventListener('touchend', (e) => {
+    if (isScrollingTouch) return;
+    if (!e.isTrusted) return;
+    if (!isEnabled() || isCurrentPageWhitelisted()) return;
+    if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) return;
+    if (document.getElementById('adblock-max-target-badge') || document.getElementById('adblock-max-target-overlay')) return;
+
+    const target = e.target;
+    if (!target) return;
+
+    // 0. XỬ LÝ ĐẦU TIÊN: TIÊU DIỆT LỚP PHỦ QUẢNG CÁO NẰM ĐÈ TRÊN HOẶC TRONG PLAYER (KỂ CẢ TRONG EMBEDDED IFRAME)
+    const frameStatus = interceptInPlayerOverlayOrIframeAnchor(e, target, 'touch');
+    if (frameStatus !== 'CONTINUE') return;
+
+    // 1. NGUYÊN TẮC BẤT KHẢ XÂM PHẠM: NÉ TRÌNH PHÁT VIDEO VÀ THUMBNAIL/POSTER RA 100%
+    const tag = target.tagName ? target.tagName.toLowerCase() : '';
+    if (tag === 'video' || tag === 'audio') return;
+    if (isInsideVideoPlayer(target) || isMovieBannerOrPoster(target)) return;
+
+    let checkPlayer = target;
+    while (checkPlayer && checkPlayer !== document.body && checkPlayer !== document.documentElement) {
+      if (isInsideVideoPlayer(checkPlayer) || isMovieBannerOrPoster(checkPlayer)) {
+        return;
+      }
+      checkPlayer = checkPlayer.parentElement;
+    }
+
+    if (target.querySelector && target.querySelector('video, audio')) return;
+
+    if (target.closest && target.closest(
+      '.fluid_controls_container, .vjs-control-bar, .jw-controls, [class*="control-bar"], ' +
+      '[class*="controls"], [class*="controller"], .ytp-chrome-bottom, .art-controls, ' +
+      '.dplayer-controller, [class*="play-btn"], [class*="btn-play"], [class*="play_btn"], ' +
+      '[class*="vjs-play-control"], [class*="jw-icon-playback"], #playleft, [id*="playleft" i], .MacPlayer'
+    )) {
+      return;
+    }
+
+    // 2. Chặn và loại bỏ lớp phủ tàng hình clickjack trên màn hình cảm ứng di động
+    if (isClickjackOverlay(target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        target.style.pointerEvents = 'none';
+        target.remove();
+      } catch (err) { }
+      console.log('[Anti Pop-Under] Intercepted touchend on clickjack overlay, removed:', target);
+      try {
+        const touch = e.changedTouches && e.changedTouches[0];
+        if (touch) {
+          const underlying = document.elementFromPoint(touch.clientX, touch.clientY);
+          if (underlying && underlying !== target && !isClickjackOverlay(underlying)) {
+            safeClickTarget(underlying);
+          }
+        }
+      } catch (err) { }
+      return;
+    }
+  }, false);
 
   // Intercept natural form submissions (often used by popunder scripts on player clicks)
   if (!isYouTube) {
@@ -2492,7 +2511,7 @@
         }
       }
     });
-  } catch (e) {}
+  } catch (e) { }
 
   // Request current state from content.js with retry
   window.postMessage({ type: 'ANTI_POPUP_REQUEST_STATE' }, '*');
@@ -2522,7 +2541,7 @@
       new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y })
     ];
     clickEvents.forEach(e => el.dispatchEvent(e));
-    try { el.click(); } catch (e) {}
+    try { el.click(); } catch (e) { }
   }
 
   // Send message to content script (which forwards to background)
@@ -2536,7 +2555,7 @@
         document.dispatchEvent(new CustomEvent('__ws_internal_sync__', {
           detail: { type: 'BLOCKED', url: url, reason: reason, count: count }
         }));
-      } catch (e) {}
+      } catch (e) { }
       return;
     }
 
@@ -2548,7 +2567,7 @@
         reason: reason,
         count: count
       }, '*');
-    } catch (e) {}
+    } catch (e) { }
 
     if (!contentScriptReady) {
       if (pendingReports.length < 50) {
@@ -2573,7 +2592,7 @@
           document.dispatchEvent(new CustomEvent('__ws_internal_sync__', {
             detail: { type: 'BLOCKED', url: report.url, reason: report.reason, count: report.count }
           }));
-        } catch (e) {}
+        } catch (e) { }
       } else {
         window.postMessage({
           type: 'ANTI_POPUP_BLOCKED_EVENT',
@@ -2758,6 +2777,7 @@
     'facesnotebook', 'fc2ppv\\.buzz', '0i0i0i0\\.com', 'adspyglass', 'shoukigaigo', 'onclkds', 'adcash', 'mavrtracktor',
     'qiq15od\\.com', '82gd88v\\.com', '0v3xzl6\\.com', '1ut8hmb\\.com', 'u5ztyuu\\.com', ':8005\\/(?:sc|d|cc)\\/\\d+',
     'javhdhello\\.com', '\\/h5\\/files\\/overlay\\/', 'excavatenearbywand\\.com',
+    'acscdn\\.com', 'cdn\\.loadvid\\.com',
     '\\/[0-9a-z]{2}\\/[0-9a-f]{32}\\.js'
   ];
 
@@ -2850,7 +2870,7 @@
         if (h === 't.co' && !/(?:^|\.)(?:twitter\.com|x\.com)$/i.test(curH)) {
           return true;
         }
-      } catch (e) {}
+      } catch (e) { }
       return false;
     }
 
@@ -3240,7 +3260,7 @@
                 if (win.document) {
                   overrideWindowOpen(win);
                 }
-              } catch (e) {}
+              } catch (e) { }
             }
             return win;
           },
@@ -3258,7 +3278,7 @@
                 if (doc.defaultView.document) {
                   overrideWindowOpen(doc.defaultView);
                 }
-              } catch (e) {}
+              } catch (e) { }
             }
             return doc;
           },
@@ -3353,8 +3373,8 @@
               const anchorId = getSafeId(anchor).toLowerCase();
               const style = anchor.getAttribute('style') || '';
               const isDummyTrap = anchorId.startsWith('bb') ||
-                                  style.includes('opacity:0') || style.includes('opacity: 0') ||
-                                  (style.includes('1px') && style.includes('height'));
+                style.includes('opacity:0') || style.includes('opacity: 0') ||
+                (style.includes('1px') && style.includes('height'));
 
               if (isDummyTrap || !checkNavigationOrPopup(anchor.href, isTargetBlank ? 'dispatchEvent.anchor._blank' : 'dispatchEvent.anchor')) {
                 console.log('[Anti Pop-Under] Blocked synthetic click dispatch on ad anchor:', anchor.href);
@@ -3419,7 +3439,7 @@
       document.dispatchEvent(new CustomEvent('__ws_internal_sync__', {
         detail: { type: 'REQUEST_STATE' }
       }));
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // --- ADGUARD-GRADE STEALTH YOUTUBE AD ENGINE (ZERO BOTGUARD FOOTPRINT, ZERO BLACK SCREEN) ---
@@ -3453,7 +3473,7 @@
         const realTarget = proxyToTarget.has(thisArg) ? proxyToTarget.get(thisArg) : thisArg;
         return Reflect.apply(target, realTarget, argArray);
       });
-    } catch (e) {}
+    } catch (e) { }
 
     // 2. Accurate 1-to-1 YouTube Video Ad Reporter (Per Video ID, Never Spams)
     const reportedVideoAds = new Set();
@@ -3469,7 +3489,7 @@
         if (hrefMatch) return hrefMatch[1];
         const match = String(window.location.pathname || '').match(/\/(shorts|watch|live)\/([a-zA-Z0-9_-]{3,})/);
         if (match) return match[2];
-      } catch (e) {}
+      } catch (e) { }
       return '';
     }
 
@@ -3486,7 +3506,7 @@
           const adCount = Math.max(1, Math.min(3, count));
           reportBlocked(`https://www.youtube.com/watch?v=${videoId} (Quảng cáo Video)`, `Đã chặn ${adCount} quảng cáo video YouTube`, adCount);
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // 3. AdGuard Core JSON Pruner: Prunes ad definitions & enforcement mutations BEFORE player/Polymer reads them
@@ -3513,7 +3533,7 @@
           }
         }
         if (document.querySelector('.ytp-live, .ytp-live-badge, .ytp-live-mode, ytd-watch-flexy[is-live-stream]')) return true;
-      } catch (e) {}
+      } catch (e) { }
       return false;
     }
 
@@ -3558,7 +3578,7 @@
         if (val.playerResponse && typeof val.playerResponse === 'object' && isHoneypotPayload(val.playerResponse)) {
           return true;
         }
-      } catch (e) {}
+      } catch (e) { }
       return false;
     }
 
@@ -3586,7 +3606,7 @@
             if (nextPs && typeof nextPs === 'object') {
               // Ignore `CAv(E, k)` attempting to overwrite an OK stream with status: "ERROR" (282054944) or enforcementMessageViewModel
               if ((nextPs.status === 'ERROR' || nextPs.status === 'UNPLAYABLE' || nextPs.errorScreen) &&
-                  _ps && _ps.status === 'OK' && (val.streamingData || _vd)) {
+                _ps && _ps.status === 'OK' && (val.streamingData || _vd)) {
                 return true;
               }
             }
@@ -3611,7 +3631,7 @@
             })
           });
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     function pruneYouTubePayload(val, depth = 0, isLiveContext = false) {
@@ -3748,7 +3768,7 @@
             pruneYouTubePayload(parsedPR, 0, isLive);
             val.player_response = JSON.stringify(parsedPR);
           }
-        } catch (e) {}
+        } catch (e) { }
       }
       if (val.raw_player_response && typeof val.raw_player_response === 'object') {
         pruneYouTubePayload(val.raw_player_response, depth + 1, isLive);
@@ -3834,7 +3854,7 @@
             return true;
           })
         });
-      } catch (e) {}
+      } catch (e) { }
     }
 
     function installPersistentGlobalTrap(propName, customProcessor) {
@@ -3857,12 +3877,12 @@
               if (val && typeof val === 'object' && isEnabled()) {
                 customProcessor(val);
               }
-            } catch (e) {}
+            } catch (e) { }
             currentValue = val;
             return true;
           })
         });
-      } catch (e) {}
+      } catch (e) { }
     }
 
     installPersistentGlobalTrap('ytInitialPlayerResponse', (val) => pruneYouTubePayload(val));
@@ -3887,7 +3907,7 @@
         }
         return result;
       });
-    } catch (e) {}
+    } catch (e) { }
 
     // 4C. Stealth Proxy on Response.prototype.json & Response.prototype.text
     // Crucial: Catches /youtubei/v1/get_watch, /youtubei/v1/player, /youtubei/v1/next, etc.
@@ -3936,7 +3956,7 @@
           });
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // 4D. Stealth Proxy on XMLHttpRequest & Image Bait Pings
     // Redirects doubleclick.net/pagead/id bait XHR to '/robots.txt' (which returns 200 OK on www.youtube.com,
@@ -3978,7 +3998,7 @@
                     const parsed = origJSONParse(res);
                     pruneYouTubePayload(parsed);
                     return JSON.stringify(parsed);
-                  } catch (e) {}
+                  } catch (e) { }
                 }
               }
               return res;
@@ -3998,14 +4018,14 @@
                   const parsed = origJSONParse(text);
                   pruneYouTubePayload(parsed);
                   return JSON.stringify(parsed);
-                } catch (e) {}
+                } catch (e) { }
               }
               return text;
             })
           });
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // Neutralize Image bait pings (www.google.com/pagead/lvz, doubleclick.net/pagead/id)
     try {
@@ -4025,7 +4045,7 @@
           });
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // 5. Player Method Guardian & Anti-Error-282054944 Kill-Switch Blocker
     // In YouTube's m=late,app:12029, `watchNextDataChanged_` calls `#movie_player.updateVideoData(...)`
@@ -4096,7 +4116,7 @@
             });
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     function handleFallbackAdState() {
@@ -4138,7 +4158,7 @@
                 try {
                   ytPlayer.loadVideoById(currentVid);
                   if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
-                } catch (e) {}
+                } catch (e) { }
               }
             }
           }
@@ -4163,29 +4183,29 @@
 
           if (video) {
             if (!video.muted) {
-              try { video.muted = true; } catch (e) {}
+              try { video.muted = true; } catch (e) { }
             }
             // Instantly jump ad video to its end if duration is valid (VOD only)
             if (!isYouTubeLiveStream() && Number.isFinite(video.duration) && video.duration > 0.5 && video.duration < 300) {
               try {
                 video.currentTime = video.duration;
-              } catch (e) {}
+              } catch (e) { }
             }
           }
 
           // Use YouTube player's internal API method if available (no untrusted DOM click events)
           if (!isYouTubeLiveStream()) {
             if (typeof ytPlayer.skipAd === 'function') {
-              try { ytPlayer.skipAd(); } catch (e) {}
+              try { ytPlayer.skipAd(); } catch (e) { }
             }
             if (typeof ytPlayer.finishAd === 'function') {
-              try { ytPlayer.finishAd(); } catch (e) {}
+              try { ytPlayer.finishAd(); } catch (e) { }
             }
           }
         } else if (wasAdShowing) {
           wasAdShowing = false;
           if (video && video.muted) {
-            try { video.muted = false; } catch (e) {}
+            try { video.muted = false; } catch (e) { }
           }
         }
 
@@ -4208,10 +4228,10 @@
               if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
                 ytPlayer.playVideo();
               }
-            } catch (e) {}
+            } catch (e) { }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // Auto-resume if YouTube's player pauses the main video at t < 1.0s after preroll ad stripping
@@ -4235,9 +4255,9 @@
           return;
         }
         if (!userPausedManually && video.paused && video.currentTime < 1.0 && video.readyState >= 2) {
-          video.play().catch(() => {});
+          video.play().catch(() => { });
         }
-      } catch (err) {}
+      } catch (err) { }
     }
     document.addEventListener('loadedmetadata', resumeIfAutoPaused, true);
     document.addEventListener('durationchange', resumeIfAutoPaused, true);
@@ -4253,7 +4273,7 @@
         attributes: true,
         attributeFilter: ['class', 'src', 'hidden']
       });
-    } catch (e) {}
+    } catch (e) { }
 
     window.addEventListener('yt-navigate-start', () => {
       userPausedManually = false;
@@ -4291,7 +4311,7 @@
             }
           });
         }
-      } catch (e) {}
+      } catch (e) { }
 
       try {
         locationProto.assign = function (val) {
@@ -4299,7 +4319,7 @@
             originalAssign.call(this, val);
           }
         };
-      } catch (e) {}
+      } catch (e) { }
 
       try {
         locationProto.replace = function (val) {
@@ -4307,7 +4327,7 @@
             originalReplace.call(this, val);
           }
         };
-      } catch (e) {}
+      } catch (e) { }
 
       // Anti-Reload Abuse: Prevent malicious ad scripts or adblock-detection scripts from reload loops
       let lastReloadTime = 0;
@@ -4425,7 +4445,7 @@
         try {
           s.removeAttribute('data-clocid');
           s.remove();
-        } catch (e) {}
+        } catch (e) { }
       });
     }
     purgeAdScripts();
@@ -4444,7 +4464,7 @@
           window.init_start_select();
           console.log('[WebShield] Triggered javmost init_start_select');
           return;
-        } catch (e) {}
+        } catch (e) { }
       }
 
       // Priority B: Trigger button.onclick handler or click
@@ -4454,9 +4474,9 @@
           try {
             btn.onclick();
             return;
-          } catch (e) {}
+          } catch (e) { }
         }
-        try { btn.click(); return; } catch (e) {}
+        try { btn.click(); return; } catch (e) { }
       }
 
       // Priority C: Direct fallback to window.select_part()
@@ -4467,7 +4487,7 @@
           const c2 = window.YWRzNQ || '';
           const c3 = window.YWRzNg || '';
           window.select_part('1', g, '', 'no', c1, c2, c3);
-        } catch (e) {}
+        } catch (e) { }
       }
     }
 
@@ -4509,9 +4529,9 @@
 
         function isAdClickCapture(type, useCapture) {
           if (type !== 'click' && type !== 'mousedown' && type !== 'pointerdown' &&
-              type !== 'mouseup' && type !== 'pointerup' && type !== 'touchstart' && type !== 'touchend') return false;
+            type !== 'mouseup' && type !== 'pointerup' && type !== 'touchstart' && type !== 'touchend') return false;
           return (typeof useCapture === 'boolean' && useCapture) ||
-                 (useCapture && typeof useCapture === 'object' && useCapture.capture);
+            (useCapture && typeof useCapture === 'object' && useCapture.capture);
         }
 
         function isAdScriptFunction(fn, insidePlayer) {
@@ -4548,7 +4568,7 @@
 
         wrapIframeAddEventListener(window);
         wrapIframeAddEventListener(document);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // 5. Overlaid Initial Play Button & Streamtape Kick-starter (Zero interference with controls or Pause!)
@@ -4579,7 +4599,7 @@
       lastKickstartTime = now;
 
       if (window.plyr && typeof window.plyr.play === 'function') {
-        try { window.plyr.play(); } catch (err) {}
+        try { window.plyr.play(); } catch (err) { }
       }
 
       // Streamtape safe playback helper: only activate #mainvideo from window.srclink if still unbound after native handler
@@ -4595,9 +4615,9 @@
             }
             if (mainVid.paused && typeof mainVid.play === 'function') {
               const p = mainVid.play();
-              if (p && p.catch) p.catch(() => {});
+              if (p && p.catch) p.catch(() => { });
             }
-          } catch (err) {}
+          } catch (err) { }
         }, 50);
         return;
       }
@@ -4607,7 +4627,7 @@
         setTimeout(() => {
           if (vid.paused && typeof vid.play === 'function') {
             const p = vid.play();
-            if (p && p.catch) p.catch(() => {});
+            if (p && p.catch) p.catch(() => { });
           }
         }, 80);
       }
